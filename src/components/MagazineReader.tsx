@@ -648,8 +648,8 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
         let pageFlipInstance: any = null;
 
         const initPageFlip = async () => {
-            // Wait a frame for React to mount page wrapper containers
-            await new Promise((resolve) => requestAnimationFrame(resolve));
+            // Wait 120ms for React/DOM mount states and fullscreen transitions to settle
+            await new Promise((resolve) => setTimeout(resolve, 120));
             if (!active || !bookContainerRef.current) return;
 
             try {
@@ -954,7 +954,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
                             >
                                 {/* The container for PageFlip */}
                                 <div 
-                                    key={isDouble ? (forceLandscape ? "double-landscape" : "double-portrait") : "single"}
+                                    key={`${isDouble ? (forceLandscape ? "double-landscape" : "double-portrait") : "single"}-${isFullscreen ? "fs" : "no-fs"}`}
                                     ref={bookContainerRef}
                                     className="st-pageflip-book"
                                     style={{
