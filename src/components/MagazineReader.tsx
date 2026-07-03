@@ -262,7 +262,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
                 const isToolbarAction = target.closest("button") || target.closest("input");
                 if (isToolbarAction) return;
 
-                if (!startInsideBook) {
+                if (!startInsideBook || !bookContainerRef.current) {
                     // Touching in the black area outside the magazine triggers the toolbox to appear/toggle
                     if (showToolbarRef.current) {
                         setShowToolbar(false);
@@ -273,52 +273,37 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
                     return;
                 }
 
-                // If touched/clicked inside the pages:
+                // Touched/clicked inside the magazine book container:
+                const bookRect = bookContainerRef.current.getBoundingClientRect();
                 const useRotatedCoords = isMobile && forceLandscape;
-                const clientVal = useRotatedCoords ? e.clientY : e.clientX;
-                const limitVal = useRotatedCoords ? window.innerHeight : window.innerWidth;
+                const clickPos = useRotatedCoords ? e.clientY : e.clientX;
+                const bookStart = useRotatedCoords ? bookRect.top : bookRect.left;
+                const bookSize = useRotatedCoords ? bookRect.height : bookRect.width;
 
-                const canFlipNext = !isLoading && currentPage < numPages;
+                const relPos = clickPos - bookStart;
+                const isLeftHalf = relPos < bookSize / 2;
+
+                const canFlipNext = !isLoading && (isDouble ? currentPage + 1 < numPages : currentPage < numPages);
                 const canFlipPrev = !isLoading && currentPage > 1;
 
-                if (!isDouble) {
-                    // Single Page (One Pager) Mode:
-                    // Left half turns to Previous Page, Right half turns to Next Page
-                    if (clientVal < limitVal * 0.50) {
-                        if (canFlipPrev) {
-                            prevPage();
-                            if (showToolbarRef.current) handleUserInteraction();
-                        }
-                        return;
-                    } else {
-                        if (canFlipNext) {
-                            nextPage();
-                            if (showToolbarRef.current) handleUserInteraction();
-                        }
-                        return;
+                // Special case for Cover Page (currentPage === 1 in 2-page mode)
+                if (currentPage === 1 && isDouble) {
+                    if (canFlipNext) {
+                        nextPage();
+                        if (showToolbarRef.current) handleUserInteraction();
+                    }
+                    return;
+                }
+
+                if (isLeftHalf) {
+                    if (canFlipPrev) {
+                        prevPage();
+                        if (showToolbarRef.current) handleUserInteraction();
                     }
                 } else {
-                    // Double Page Mode:
-                    if (currentPage === 1) {
-                        if (canFlipNext && clientVal > limitVal * 0.35) {
-                            nextPage();
-                            if (showToolbarRef.current) handleUserInteraction();
-                        }
-                        return;
-                    }
-
-                    if (clientVal < limitVal * 0.50) {
-                        if (canFlipPrev) {
-                            prevPage();
-                            if (showToolbarRef.current) handleUserInteraction();
-                        }
-                        return;
-                    } else {
-                        if (canFlipNext) {
-                            nextPage();
-                            if (showToolbarRef.current) handleUserInteraction();
-                        }
-                        return;
+                    if (canFlipNext) {
+                        nextPage();
+                        if (showToolbarRef.current) handleUserInteraction();
                     }
                 }
             }
@@ -661,7 +646,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
                     height: pHeight,
                     size: "fixed",
                     autoSize: false,
-                    minWidth: 200,
+                    minWidth: isDouble ? 200 : 99999,
                     maxWidth: 1500,
                     minHeight: 300,
                     maxHeight: 1500,
@@ -742,15 +727,15 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
         }
     }, [pdf, currentPage, isPageFlipInit, debouncedScale, isDouble, isMobile, forceLandscape, numPages]);
 
-    // Helper functions for page turning with smooth 3D page curling animations
+    // Helper functions for page turning
     const nextPage = () => {
-        if (pageFlipRef.current && !isLoading && currentPage < numPages) {
+        if (pageFlipRef.current) {
             pageFlipRef.current.flipNext();
         }
     };
 
     const prevPage = () => {
-        if (pageFlipRef.current && !isLoading && currentPage > 1) {
+        if (pageFlipRef.current) {
             pageFlipRef.current.flipPrev();
         }
     };
@@ -802,7 +787,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
         const val = parseInt(pageInput, 10);
         if (!isNaN(val) && val >= 1 && val <= numPages) {
             if (pageFlipRef.current) {
-                pageFlipRef.current.flip(val - 1);
+                pageFlipRef.current.turnToPage(val - 1);
             }
             setCurrentPage(val);
         } else {
@@ -887,7 +872,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
                 {/* Fixed Navigation Overlays */}
                 <button
                     onClick={prevPage}
-                    disabled={isLoading || currentPage <= 1}
+                    disabled={isLoading || currentPage === 1}
                     className="fixed left-6 top-1/2 -translate-y-1/2 p-3 bg-black/60 hover:bg-black/90 disabled:opacity-0 disabled:pointer-events-none text-white rounded-full transition-all duration-300 border border-white/10 hover:border-orange-500 hover:scale-110 z-40 shadow-2xl hidden md:flex items-center justify-center group"
                 >
                     <ChevronLeft className="w-6 h-6 group-hover:-translate-x-0.5 transition-transform" />
@@ -895,7 +880,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
 
                 <button
                     onClick={nextPage}
-                    disabled={isLoading || currentPage >= numPages}
+                    disabled={isLoading || (isDouble ? currentPage + 1 >= numPages : currentPage === numPages)}
                     className="fixed right-6 top-1/2 -translate-y-1/2 p-3 bg-black/60 hover:bg-black/90 disabled:opacity-0 disabled:pointer-events-none text-white rounded-full transition-all duration-300 border border-white/10 hover:border-orange-500 hover:scale-110 z-40 shadow-2xl hidden md:flex items-center justify-center group"
                 >
                     <ChevronRight className="w-6 h-6 group-hover:translate-x-0.5 transition-transform" />
@@ -956,7 +941,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
                                         return (
                                             <div 
                                                 key={pageNum}
-                                                className={`st-page-wrapper bg-white overflow-hidden select-none ${pageNum === 1 ? "cursor-pointer" : ""}`}
+                                                className={`st-page-wrapper bg-white overflow-hidden select-none ${pageNum === 1 && isDouble ? "cursor-pointer" : ""}`}
                                                 data-density={isDouble && (pageNum === 1 || pageNum === numPages) ? "hard" : "soft"}
                                                 style={{
                                                     width: `${pageWidth}px`,
@@ -1012,7 +997,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
                     <div className="flex items-center gap-1">
                         <button
                             onClick={prevPage}
-                            disabled={isLoading || currentPage <= 1}
+                            disabled={isLoading || currentPage === 1}
                             className="p-1.5 hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent rounded-xl transition-all active:scale-90"
                             title="Previous Page"
                         >
@@ -1034,7 +1019,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
 
                         <button
                             onClick={nextPage}
-                            disabled={isLoading || currentPage >= numPages}
+                            disabled={isLoading || (isDouble ? currentPage + 1 >= numPages : currentPage === numPages)}
                             className="p-1.5 hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent rounded-xl transition-all active:scale-90"
                             title="Next Page"
                         >
