@@ -42,8 +42,9 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
     const [isLandscape, setIsLandscape] = useState<boolean>(false);
     const [forceLandscape, setForceLandscape] = useState<boolean>(false);
 
-    // Editable Zoom State
+    // Editable Zoom & Page Navigation State
     const [zoomInput, setZoomInput] = useState<string>("100");
+    const [pageInput, setPageInput] = useState<string>("1");
     const [debouncedScale, setDebouncedScale] = useState<number>(1.0);
 
     useEffect(() => {
@@ -152,6 +153,11 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
     useEffect(() => {
         setZoomInput(Math.round(scale * 100).toString());
     }, [scale]);
+
+    // Keep page number input in sync when currentPage changes
+    useEffect(() => {
+        setPageInput(currentPage.toString());
+    }, [currentPage]);
 
     // 3. Laptop Trackpad Pinch-to-zoom Integration
     useEffect(() => {
@@ -267,13 +273,20 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
                     return;
                 }
 
-                // If touched/clicked inside the pages, page turns should happen ONLY if clicked on the 30% left/right edges of the screen/viewport
+                // If touched/clicked inside the pages:
                 const useRotatedCoords = isMobile && forceLandscape;
                 const clientVal = useRotatedCoords ? e.clientY : e.clientX;
                 const limitVal = useRotatedCoords ? window.innerHeight : window.innerWidth;
 
                 const canFlipNext = !isLoading && (isDouble ? currentPage + 1 < numPages : currentPage < numPages);
                 const canFlipPrev = !isLoading && currentPage > 1;
+
+                // Special case for Cover Page (currentPage === 1): clicking anywhere on right half / cover page opens the magazine
+                if (currentPage === 1 && canFlipNext && clientVal > limitVal * 0.35) {
+                    nextPage();
+                    if (showToolbarRef.current) handleUserInteraction();
+                    return;
+                }
 
                 if (clientVal < limitVal * 0.30 && canFlipPrev) {
                     prevPage();
@@ -752,6 +765,29 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
         }
     };
 
+    // Custom Page Navigation Handlers
+    const handlePageInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        setPageInput(e.target.value);
+    };
+
+    const handlePageInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === "Enter") {
+            applyCustomPage();
+        }
+    };
+
+    const applyCustomPage = () => {
+        const val = parseInt(pageInput, 10);
+        if (!isNaN(val) && val >= 1 && val <= numPages) {
+            if (pageFlipRef.current) {
+                pageFlipRef.current.turnToPage(val - 1);
+            }
+            setCurrentPage(val);
+        } else {
+            setPageInput(currentPage.toString());
+        }
+    };
+
 
 
     const toggleFullscreen = () => {
@@ -898,8 +934,11 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
                                         return (
                                             <div 
                                                 key={pageNum}
-                                                className="st-page-wrapper bg-white overflow-hidden select-none"
+                                                className={`st-page-wrapper bg-white overflow-hidden select-none ${pageNum === 1 ? "cursor-pointer" : ""}`}
                                                 data-density={isDouble && (pageNum === 1 || pageNum === numPages) ? "hard" : "soft"}
+                                                onClick={() => {
+                                                    if (pageNum === 1) nextPage();
+                                                }}
                                                 style={{
                                                     width: `${pageWidth}px`,
                                                     height: `${bookHeight}px`
@@ -961,9 +1000,18 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
                             <ChevronLeft className="w-4 h-4 text-gray-300" />
                         </button>
                         
-                        <span className="text-xs font-semibold text-gray-300 select-none min-w-[45px] sm:min-w-[55px] text-center">
-                            {currentPage} / {numPages}
-                        </span>
+                        <div className="flex items-center bg-white/5 px-2 py-0.5 rounded-md border border-white/10 w-[65px] sm:w-[75px] justify-center">
+                            <input
+                                type="text"
+                                value={pageInput}
+                                onChange={handlePageInputChange}
+                                onKeyDown={handlePageInputKeyDown}
+                                onBlur={applyCustomPage}
+                                className="text-[10px] sm:text-xs font-bold text-gray-300 w-6 text-center bg-transparent border-none outline-none focus:ring-0 focus:text-white p-0"
+                                title="Type page number & press Enter to jump"
+                            />
+                            <span className="text-[10px] sm:text-xs font-bold text-gray-400 select-none">/ {numPages}</span>
+                        </div>
 
                         <button
                             onClick={nextPage}
