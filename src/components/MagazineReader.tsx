@@ -936,9 +936,6 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
                                                 key={pageNum}
                                                 className={`st-page-wrapper bg-white overflow-hidden select-none ${pageNum === 1 ? "cursor-pointer" : ""}`}
                                                 data-density={isDouble && (pageNum === 1 || pageNum === numPages) ? "hard" : "soft"}
-                                                onClick={() => {
-                                                    if (pageNum === 1) nextPage();
-                                                }}
                                                 style={{
                                                     width: `${pageWidth}px`,
                                                     height: `${bookHeight}px`
