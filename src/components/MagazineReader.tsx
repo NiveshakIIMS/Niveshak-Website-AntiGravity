@@ -95,7 +95,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
     const isDoubleLayout = isDouble; // Strictly bound to double-page mode to prevent mid-flip shrinking
 
     // 1. Detect Screen Size & Orientation & Set Default Mobile Reading Mode (2-pager Landscape)
-    const hasDefaultedMobileRef = useRef<boolean>(false);
+    const hasDefaultedMobileRef = useRef<boolean>(false);    // 1. Initialize responsive dimensions and orientation controls
     useEffect(() => {
         const handleResize = () => {
             const mobile = window.innerWidth < 768;
@@ -108,9 +108,19 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
                 setForceLandscape(true);
             }
         };
+
+        const handleFullscreenChange = () => {
+            setIsFullscreen(!!document.fullscreenElement);
+        };
+
         handleResize();
         window.addEventListener("resize", handleResize);
-        return () => window.removeEventListener("resize", handleResize);
+        document.addEventListener("fullscreenchange", handleFullscreenChange);
+
+        return () => {
+            window.removeEventListener("resize", handleResize);
+            document.removeEventListener("fullscreenchange", handleFullscreenChange);
+        };
     }, []);
 
     // 2. Load PDF document
@@ -529,8 +539,8 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
         const hVal = forceLandscape ? window.innerWidth : window.innerHeight;
         const wVal = forceLandscape ? window.innerHeight : window.innerWidth;
 
-        const padY = isMobile ? 8 : 180;
-        const padX = isMobile ? 8 : 80;
+        const padY = isFullscreen ? 60 : (isMobile ? 8 : 180);
+        const padX = isFullscreen ? 40 : (isMobile ? 8 : 80);
 
         const availableHeight = hVal - padY;
         const availableWidth = wVal - padX;
@@ -577,9 +587,9 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
             const fitScale = Math.min(scaleX, scaleY);
             
             const dpr = typeof window !== "undefined" ? (window.devicePixelRatio || 1) : 1;
-            // Boost resolution to 2.2x+ at 100% and scale further up when zoomed for crisp vector-sharp typography
+            // Tone resolution scaling down to 1.5x for completely smooth page turns and lag-free zoom
             const currentZoom = scaleRef.current || 1;
-            const qualityMultiplier = Math.max(currentZoom, 2.2);
+            const qualityMultiplier = Math.max(currentZoom, 1.5);
             const renderScale = fitScale * dpr * qualityMultiplier;
             const finalViewport = page.getViewport({ scale: renderScale });
             
@@ -704,7 +714,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
             }
             pageFlipRef.current = null;
         };
-    }, [pdf, isLoading, isDouble, forceLandscape, numPages]);
+    }, [pdf, isLoading, isDouble, forceLandscape, numPages, isFullscreen]);
 
     // Active pages renderer effect
     useEffect(() => {
@@ -925,7 +935,8 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
                                 height: `${bookHeight * scale}px`,
                                 position: "relative",
                                 transition: "width 350ms cubic-bezier(0.25, 1, 0.5, 1), height 350ms cubic-bezier(0.25, 1, 0.5, 1)",
-                                visibility: isPageFlipInit ? "visible" : "hidden"
+                                visibility: isPageFlipInit ? "visible" : "hidden",
+                                margin: "auto"
                             }}
                         >
                             {/* Scaled Book Element */}
