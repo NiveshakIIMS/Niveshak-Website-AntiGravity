@@ -393,33 +393,19 @@ export default function PWAInstallPrompt() {
                                         </button>
                                     )}
                                 </div>
-                            ) : isAndroid ? (
-                                /* Android Devices */
-                                <div className="space-y-3">
+                            ) : (isAndroid || (!isIOS && (deferredPrompt || (typeof window !== "undefined" && (window as any).deferredPrompt)))) ? (
+                                /* Android Devices & Native PWA Supported */
+                                <div className="space-y-4 py-1">
                                     <p className="text-xs text-gray-300 leading-relaxed">
-                                        Install Niveshak on your Android home screen for quick access and NAV alerts.
+                                        Install Niveshak on your Android home screen for instant app access and real-time NAV update alerts.
                                     </p>
 
-                                    {deferredPrompt || (window as any).deferredPrompt ? (
-                                        <button
-                                            onClick={handleInstallAndroid}
-                                            className="w-full py-3 rounded-2xl bg-accent hover:bg-blue-600 text-white text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-lg shadow-accent/25"
-                                        >
-                                            <Download className="w-4 h-4" /> Install App Now
-                                        </button>
-                                    ) : (
-                                        <div className="p-3.5 rounded-2xl bg-navy-900/80 border border-navy-700/60 text-xs text-gray-200 space-y-2">
-                                            <div className="font-bold text-white text-xs border-b border-navy-800 pb-1.5">
-                                                Android Installation Guide:
-                                            </div>
-                                            <p className="text-[11px]">
-                                                1. Tap the <span className="font-bold text-white">⋮ Menu</span> icon at the top right of Chrome.
-                                            </p>
-                                            <p className="text-[11px]">
-                                                2. Select <span className="font-bold text-white">&quot;Add to Home screen&quot;</span> or <span className="font-bold text-white">&quot;Install app&quot;</span>.
-                                            </p>
-                                        </div>
-                                    )}
+                                    <button
+                                        onClick={handleInstallAndroid}
+                                        className="w-full py-3.5 rounded-2xl bg-accent hover:bg-blue-600 text-white text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-lg shadow-accent/25 active:scale-95"
+                                    >
+                                        <Download className="w-4.5 h-4.5" /> Install App Now
+                                    </button>
                                 </div>
                             ) : (
                                 /* Other / Desktop (when manually triggered) */
