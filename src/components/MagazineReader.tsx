@@ -667,7 +667,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
                     maxHeight: 1500,
                     drawShadow: true,
                     maxShadowOpacity: 0.3,
-                    showCover: true,
+                    showCover: isDouble,
                     usePortrait: !isDouble,
                     flippingTime: 850,
                     useMouseEvents: true,
@@ -742,14 +742,20 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
         }
     }, [pdf, currentPage, isPageFlipInit, debouncedScale, isDouble, isMobile, forceLandscape, numPages]);
 
-    // Helper functions for page turning
+    // Helper functions for page turning with 3D page curling animations
     const nextPage = () => {
         if (pageFlipRef.current) {
-            if (!isDouble) {
-                const target = Math.min(numPages - 1, currentPage);
-                pageFlipRef.current.flip(target);
-            } else {
+            try {
+                const beforeIndex = pageFlipRef.current.getCurrentPageIndex();
                 pageFlipRef.current.flipNext();
+                setTimeout(() => {
+                    if (pageFlipRef.current && pageFlipRef.current.getCurrentPageIndex() === beforeIndex && beforeIndex < numPages - 1) {
+                        pageFlipRef.current.turnToPage(beforeIndex + 1);
+                        setCurrentPage(beforeIndex + 2);
+                    }
+                }, 150);
+            } catch {
+                setCurrentPage((p) => Math.min(numPages, p + 1));
             }
         } else {
             setCurrentPage((p) => Math.min(numPages, p + 1));
@@ -758,11 +764,17 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
 
     const prevPage = () => {
         if (pageFlipRef.current) {
-            if (!isDouble) {
-                const target = Math.max(0, currentPage - 2);
-                pageFlipRef.current.flip(target);
-            } else {
+            try {
+                const beforeIndex = pageFlipRef.current.getCurrentPageIndex();
                 pageFlipRef.current.flipPrev();
+                setTimeout(() => {
+                    if (pageFlipRef.current && pageFlipRef.current.getCurrentPageIndex() === beforeIndex && beforeIndex > 0) {
+                        pageFlipRef.current.turnToPage(beforeIndex - 1);
+                        setCurrentPage(beforeIndex);
+                    }
+                }, 150);
+            } catch {
+                setCurrentPage((p) => Math.max(1, p - 1));
             }
         } else {
             setCurrentPage((p) => Math.max(1, p - 1));
