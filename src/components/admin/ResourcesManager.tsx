@@ -305,77 +305,86 @@ export default function ResourcesManager() {
                                     initial={{ opacity: 0, scale: 0.95 }}
                                     animate={{ opacity: 1, scale: 1 }}
                                     exit={{ opacity: 0, scale: 0.95 }}
-                                    className={`bg-card border rounded-xl overflow-hidden shadow-sm group hover:shadow-md transition-all ${resource.type === 'folder'
-                                        ? 'border-blue-200 dark:border-blue-900/50 bg-blue-50/50 dark:bg-blue-900/10 cursor-pointer'
+                                    className={`bg-card border rounded-xl overflow-hidden shadow-sm group hover:shadow-md transition-all flex flex-col justify-between ${resource.type === 'folder'
+                                        ? 'border-blue-200 dark:border-blue-900/50 bg-blue-50/50 dark:bg-blue-900/10'
                                         : 'border-border'
                                         }`}
                                 >
+                                    {/* Top Content Area */}
                                     <div
-                                        className="p-5 flex gap-4 cursor-pointer"
+                                        className="p-5 flex gap-4 items-start cursor-pointer flex-1"
                                         onClick={() => resource.type === 'folder' ? handleEnterFolder(resource) : null}
                                     >
-                                        <div className={`w-16 h-20 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden ${resource.type === 'folder' ? 'bg-blue-100 text-blue-600 dark:bg-blue-900 dark:text-blue-400' : 'bg-muted text-muted-foreground'}`}>
+                                        <div className={`w-14 h-18 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden ${resource.type === 'folder' ? 'bg-blue-100 text-blue-600 dark:bg-blue-900 dark:text-blue-400' : 'bg-muted text-muted-foreground'}`}>
                                             {resource.coverImage ? (
                                                 <img src={resource.coverImage} className="w-full h-full object-cover rounded-lg" alt={resource.title} />
                                             ) : isPdf ? (
                                                 <PdfCoverThumbnail url={resource.url} alt={resource.title} />
                                             ) : (
-                                                resource.type === 'folder' ? <div className="w-8 h-8">📁</div> : <LinkIcon className="w-8 h-8" />
+                                                resource.type === 'folder' ? <div className="w-8 h-8">📁</div> : <LinkIcon className="w-6 h-6" />
                                             )}
                                         </div>
 
-                                        <div className="flex-1 min-w-0 flex flex-col justify-between">
-                                            <div>
-                                                <div className="flex justify-between items-start">
-                                                    <h3 className="font-bold text-foreground truncate">{resource.title}</h3>
-                                                    <div className="flex gap-1">
-                                                        <AdminButton
-                                                            onClick={(e) => { e.stopPropagation(); moveItem(index, "up"); }}
-                                                            disabled={index === 0}
-                                                            size="sm"
-                                                            variant="secondary"
-                                                            icon={<ArrowUp className="w-3.5 h-3.5" />}
-                                                            title="Move Up"
-                                                        />
-                                                        <AdminButton
-                                                            onClick={(e) => { e.stopPropagation(); moveItem(index, "down"); }}
-                                                            disabled={index === resources.length - 1}
-                                                            size="sm"
-                                                            variant="secondary"
-                                                            icon={<ArrowDown className="w-3.5 h-3.5" />}
-                                                            title="Move Down"
-                                                        />
-                                                        {isPdf && (
-                                                            <AdminButton
-                                                                onClick={(e) => { e.stopPropagation(); setSelectedReaderResource(resource); }}
-                                                                size="sm"
-                                                                variant="secondary"
-                                                                icon={<BookOpen className="w-4 h-4 text-accent" />}
-                                                                title="Read PDF"
-                                                            />
-                                                        )}
-                                                        <AdminButton
-                                                            onClick={(e) => { e.stopPropagation(); setCurrentResource(resource); setIsEditing(true); }}
-                                                            size="sm"
-                                                            variant="secondary"
-                                                            icon={<FileText className="w-4 h-4" />}
-                                                        />
-                                                        <AdminButton
-                                                            onClick={(e) => { e.stopPropagation(); handleDelete(resource.id); }}
-                                                            size="sm"
-                                                            variant="danger"
-                                                            icon={<X className="w-4 h-4" />}
-                                                        />
-                                                    </div>
-                                                </div>
-                                                <p className="text-sm text-muted-foreground line-clamp-1 mt-1">{resource.description || (resource.type === 'folder' ? "Folder" : "No description")}</p>
-                                            </div>
-
-                                            <div className="flex items-center gap-2 mt-2">
-                                                <span className="text-[10px] uppercase font-bold tracking-wider opacity-70 border border-border px-1.5 py-0.5 rounded-md">
+                                        <div className="flex-1 min-w-0">
+                                            <h3 className="font-bold text-base text-foreground leading-tight line-clamp-2">{resource.title}</h3>
+                                            <p className="text-xs text-muted-foreground line-clamp-2 mt-1">{resource.description || (resource.type === 'folder' ? "Folder" : "No description")}</p>
+                                            <div className="mt-2">
+                                                <span className="text-[10px] uppercase font-bold tracking-wider opacity-75 border border-border px-2 py-0.5 rounded-md bg-muted/40 inline-block">
                                                     {resource.type}
                                                 </span>
                                             </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Bottom Dedicated Action Bar */}
+                                    <div className="px-4 py-3 bg-muted/20 border-t border-border flex items-center justify-between gap-2">
+                                        {/* Reorder Buttons */}
+                                        <div className="flex items-center gap-1">
+                                            <AdminButton
+                                                onClick={(e) => { e.stopPropagation(); moveItem(index, "up"); }}
+                                                disabled={index === 0}
+                                                size="sm"
+                                                variant="secondary"
+                                                icon={<ArrowUp className="w-3.5 h-3.5" />}
+                                                title="Move Up"
+                                            />
+                                            <AdminButton
+                                                onClick={(e) => { e.stopPropagation(); moveItem(index, "down"); }}
+                                                disabled={index === resources.length - 1}
+                                                size="sm"
+                                                variant="secondary"
+                                                icon={<ArrowDown className="w-3.5 h-3.5" />}
+                                                title="Move Down"
+                                            />
+                                        </div>
+
+                                        {/* Item Actions */}
+                                        <div className="flex items-center gap-1.5">
+                                            {isPdf && (
+                                                <AdminButton
+                                                    onClick={(e) => { e.stopPropagation(); setSelectedReaderResource(resource); }}
+                                                    size="sm"
+                                                    variant="secondary"
+                                                    icon={<BookOpen className="w-3.5 h-3.5 text-accent" />}
+                                                    title="Read PDF"
+                                                >
+                                                    <span className="hidden sm:inline text-xs text-accent font-bold">Read</span>
+                                                </AdminButton>
+                                            )}
+                                            <AdminButton
+                                                onClick={(e) => { e.stopPropagation(); setCurrentResource(resource); setIsEditing(true); }}
+                                                size="sm"
+                                                variant="secondary"
+                                                icon={<FileText className="w-3.5 h-3.5" />}
+                                                title="Edit"
+                                            />
+                                            <AdminButton
+                                                onClick={(e) => { e.stopPropagation(); handleDelete(resource.id); }}
+                                                size="sm"
+                                                variant="danger"
+                                                icon={<X className="w-3.5 h-3.5" />}
+                                                title="Delete"
+                                            />
                                         </div>
                                     </div>
                                 </motion.div>
