@@ -667,7 +667,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
                     maxHeight: 1500,
                     drawShadow: true,
                     maxShadowOpacity: 0.3,
-                    showCover: isDouble,
+                    showCover: true,
                     usePortrait: !isDouble,
                     flippingTime: 850,
                     useMouseEvents: true,
@@ -747,8 +747,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
         if (pageFlipRef.current) {
             if (!isDouble) {
                 const target = Math.min(numPages - 1, currentPage);
-                pageFlipRef.current.turnToPage(target);
-                setCurrentPage(target + 1);
+                pageFlipRef.current.flip(target);
             } else {
                 pageFlipRef.current.flipNext();
             }
@@ -761,8 +760,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
         if (pageFlipRef.current) {
             if (!isDouble) {
                 const target = Math.max(0, currentPage - 2);
-                pageFlipRef.current.turnToPage(target);
-                setCurrentPage(target + 1);
+                pageFlipRef.current.flip(target);
             } else {
                 pageFlipRef.current.flipPrev();
             }
@@ -818,7 +816,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
         const val = parseInt(pageInput, 10);
         if (!isNaN(val) && val >= 1 && val <= numPages) {
             if (pageFlipRef.current) {
-                pageFlipRef.current.turnToPage(val - 1);
+                pageFlipRef.current.flip(val - 1);
             }
             setCurrentPage(val);
         } else {
