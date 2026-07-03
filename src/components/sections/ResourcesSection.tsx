@@ -5,7 +5,7 @@ import { useState, useMemo, useEffect } from "react";
 import { formatDateIndian } from "@/lib/dateUtils";
 import { motion, AnimatePresence } from "framer-motion";
 import { dataService, Resource } from "@/services/dataService";
-import { FileText, Link as LinkIcon, Download, ExternalLink, Calendar, Folder, Search, Grid, List, Loader2, BookOpen } from "lucide-react";
+import { FileText, Link as LinkIcon, ExternalLink, Folder, Search, Grid, List, Loader2, BookOpen } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import MagazineReader from "../MagazineReader";
 import PdfCoverThumbnail from "../PdfCoverThumbnail";

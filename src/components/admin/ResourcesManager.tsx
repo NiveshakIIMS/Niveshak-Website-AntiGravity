@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, Link as LinkIcon, FileText, Image as ImageIcon, Save, Loader2, X, BookOpen, Upload, Check, AlertCircle } from "lucide-react";
+import { Plus, Link as LinkIcon, FileText, Save, Loader2, X, BookOpen, Upload, Check, AlertCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { dataService, Resource } from "@/services/dataService";
 import { uploadService } from "@/services/uploadService";
@@ -71,7 +71,7 @@ export default function ResourcesManager() {
 
         setSaving(true);
         try {
-            let finalResource = { ...currentResource };
+            const finalResource = { ...currentResource };
 
             // Auto generate & upload PDF cover image to Cloudflare R2 if not provided
             if (finalResource.url && isPdfUrl(finalResource.url, finalResource.type) && !finalResource.coverImage) {
