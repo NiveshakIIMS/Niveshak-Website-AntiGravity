@@ -730,13 +730,25 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
     // Helper functions for page turning
     const nextPage = () => {
         if (pageFlipRef.current) {
-            pageFlipRef.current.flipNext();
+            if (isDouble) {
+                pageFlipRef.current.flipNext();
+            } else {
+                if (currentPage < numPages) {
+                    pageFlipRef.current.turnToPage(currentPage);
+                }
+            }
         }
     };
 
     const prevPage = () => {
         if (pageFlipRef.current) {
-            pageFlipRef.current.flipPrev();
+            if (isDouble) {
+                pageFlipRef.current.flipPrev();
+            } else {
+                if (currentPage > 1) {
+                    pageFlipRef.current.turnToPage(currentPage - 2);
+                }
+            }
         }
     };
 
