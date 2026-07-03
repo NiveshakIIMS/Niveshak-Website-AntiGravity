@@ -742,42 +742,16 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
         }
     }, [pdf, currentPage, isPageFlipInit, debouncedScale, isDouble, isMobile, forceLandscape, numPages]);
 
-    // Helper functions for page turning with 3D page curling animations
+    // Helper functions for page turning with smooth 3D page curling animations
     const nextPage = () => {
-        if (pageFlipRef.current) {
-            try {
-                const beforeIndex = pageFlipRef.current.getCurrentPageIndex();
-                pageFlipRef.current.flipNext();
-                setTimeout(() => {
-                    if (pageFlipRef.current && pageFlipRef.current.getCurrentPageIndex() === beforeIndex && beforeIndex < numPages - 1) {
-                        pageFlipRef.current.turnToPage(beforeIndex + 1);
-                        setCurrentPage(beforeIndex + 2);
-                    }
-                }, 150);
-            } catch {
-                setCurrentPage((p) => Math.min(numPages, p + 1));
-            }
-        } else {
-            setCurrentPage((p) => Math.min(numPages, p + 1));
+        if (pageFlipRef.current && !isLoading && currentPage < numPages) {
+            pageFlipRef.current.flipNext();
         }
     };
 
     const prevPage = () => {
-        if (pageFlipRef.current) {
-            try {
-                const beforeIndex = pageFlipRef.current.getCurrentPageIndex();
-                pageFlipRef.current.flipPrev();
-                setTimeout(() => {
-                    if (pageFlipRef.current && pageFlipRef.current.getCurrentPageIndex() === beforeIndex && beforeIndex > 0) {
-                        pageFlipRef.current.turnToPage(beforeIndex - 1);
-                        setCurrentPage(beforeIndex);
-                    }
-                }, 150);
-            } catch {
-                setCurrentPage((p) => Math.max(1, p - 1));
-            }
-        } else {
-            setCurrentPage((p) => Math.max(1, p - 1));
+        if (pageFlipRef.current && !isLoading && currentPage > 1) {
+            pageFlipRef.current.flipPrev();
         }
     };
 
