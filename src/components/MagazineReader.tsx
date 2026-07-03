@@ -661,7 +661,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
                     height: pHeight,
                     size: "fixed",
                     autoSize: false,
-                    minWidth: isDouble ? 200 : 99999,
+                    minWidth: 200,
                     maxWidth: 1500,
                     minHeight: 300,
                     maxHeight: 1500,
@@ -745,13 +745,29 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
     // Helper functions for page turning
     const nextPage = () => {
         if (pageFlipRef.current) {
-            pageFlipRef.current.flipNext();
+            if (!isDouble) {
+                const target = Math.min(numPages - 1, currentPage);
+                pageFlipRef.current.turnToPage(target);
+                setCurrentPage(target + 1);
+            } else {
+                pageFlipRef.current.flipNext();
+            }
+        } else {
+            setCurrentPage((p) => Math.min(numPages, p + 1));
         }
     };
 
     const prevPage = () => {
         if (pageFlipRef.current) {
-            pageFlipRef.current.flipPrev();
+            if (!isDouble) {
+                const target = Math.max(0, currentPage - 2);
+                pageFlipRef.current.turnToPage(target);
+                setCurrentPage(target + 1);
+            } else {
+                pageFlipRef.current.flipPrev();
+            }
+        } else {
+            setCurrentPage((p) => Math.max(1, p - 1));
         }
     };
 
