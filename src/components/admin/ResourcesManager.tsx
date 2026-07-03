@@ -47,6 +47,7 @@ export default function ResourcesManager() {
     const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
     const [bulkItems, setBulkItems] = useState<BulkFileItem[]>([]);
     const [isBulkUploading, setIsBulkUploading] = useState(false);
+    const [bulkSuccessMessage, setBulkSuccessMessage] = useState<string | null>(null);
 
     useEffect(() => {
         loadResources(currentFolderId);
@@ -235,6 +236,13 @@ export default function ResourcesManager() {
 
         setIsBulkUploading(false);
         await loadResources(currentFolderId);
+
+        setBulkSuccessMessage("All files uploaded successfully!");
+        setTimeout(() => {
+            setIsBulkModalOpen(false);
+            setBulkItems([]);
+            setBulkSuccessMessage(null);
+        }, 1000);
     };
 
     return (
@@ -571,6 +579,12 @@ export default function ResourcesManager() {
                             </div>
 
                             <div className="p-6 space-y-4 max-h-[65vh] overflow-y-auto">
+                                {bulkSuccessMessage && (
+                                    <div className="p-4 bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 rounded-xl flex items-center justify-center gap-2 text-sm font-bold animate-pulse">
+                                        <Check className="w-5 h-5 text-emerald-500" /> {bulkSuccessMessage}
+                                    </div>
+                                )}
+
                                 {/* File Dropzone Input */}
                                 <label className={`flex flex-col items-center justify-center p-8 border-2 border-dashed border-border rounded-xl cursor-pointer hover:bg-muted/30 transition-colors ${isBulkUploading ? 'pointer-events-none opacity-50' : ''}`}>
                                     <input

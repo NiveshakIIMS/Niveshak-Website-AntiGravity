@@ -5,7 +5,7 @@ import { useState, useMemo, useEffect } from "react";
 import { formatDateIndian } from "@/lib/dateUtils";
 import { motion, AnimatePresence } from "framer-motion";
 import { dataService, Resource } from "@/services/dataService";
-import { FileText, Link as LinkIcon, ExternalLink, Folder, Search, Grid, List, Loader2, BookOpen } from "lucide-react";
+import { FileText, Link as LinkIcon, ExternalLink, Folder, Search, Grid, List, Loader2, BookOpen, ArrowLeft } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import MagazineReader from "../MagazineReader";
 import PdfCoverThumbnail from "../PdfCoverThumbnail";
@@ -167,6 +167,16 @@ export default function ResourcesSection({ resources: initialResources = [], sho
                             <span className="text-accent">Resources</span>
                         </h2>
                         {!isHomepage && <p className="text-muted-foreground mt-2 max-w-xl mx-auto">Browse our collection of documents, links, and folders.</p>}
+                        {currentFolderId !== null && (
+                            <div className="mt-4">
+                                <button
+                                    onClick={() => setCurrentFolderId(null)}
+                                    className="inline-flex items-center gap-2 text-accent hover:underline font-medium text-sm transition-all"
+                                >
+                                    <ArrowLeft className="w-4 h-4" /> Back to Resources Section
+                                </button>
+                            </div>
+                        )}
                     </div>
                 )}
 
