@@ -147,6 +147,7 @@ export interface Resource {
     url: string;
     coverImage: string;
     date: string;
+    displayOrder?: number;
     parentId?: string | null;
 }
 
@@ -672,7 +673,7 @@ export const dataService = {
 
     // --- Resources ---
     getResources: async (parentId?: string | null): Promise<Resource[]> => {
-        let query = supabase.from('resources').select('*').order('type', { ascending: false }).order('date', { ascending: false });
+        let query = supabase.from('resources').select('*').order('display_order', { ascending: true }).order('type', { ascending: false }).order('date', { ascending: false });
 
         if (parentId !== undefined) {
             if (parentId === null) {
@@ -693,6 +694,7 @@ export const dataService = {
             url: d.url, // Resources usually new, use direct url
             coverImage: d.cover_image,
             date: d.date,
+            displayOrder: d.display_order ?? 0,
             parentId: d.parent_id
         }));
     },
@@ -705,6 +707,7 @@ export const dataService = {
             url: resource.url,
             cover_image: resource.coverImage,
             date: resource.date,
+            display_order: resource.displayOrder ?? 0,
             parent_id: resource.parentId
         };
         const { error } = await supabase.from('resources').insert(row);
@@ -722,12 +725,20 @@ export const dataService = {
             url: resource.url,
             cover_image: resource.coverImage,
             date: resource.date,
+            display_order: resource.displayOrder ?? 0,
             parent_id: resource.parentId
         };
         const { error } = await supabase.from('resources').update(row).eq('id', resource.id);
         if (error) {
             console.error("Update Resource Error", error);
             throw error;
+        }
+    },
+
+    updateResourcesOrder: async (items: { id: string; displayOrder: number }[]) => {
+        for (const item of items) {
+            const { error } = await supabase.from('resources').update({ display_order: item.displayOrder }).eq('id', item.id);
+            if (error) console.error("Update Resource Order Error", error);
         }
     },
 

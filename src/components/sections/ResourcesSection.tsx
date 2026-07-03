@@ -58,7 +58,7 @@ export default function ResourcesSection({ resources: initialResources = [], sho
     // State
     const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
     const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-    const [sortBy, setSortBy] = useState<"date" | "name">("date");
+    const [sortBy, setSortBy] = useState<"custom" | "date" | "name">("custom");
     const [searchQuery, setSearchQuery] = useState("");
 
     // Filter Logic
@@ -89,7 +89,9 @@ export default function ResourcesSection({ resources: initialResources = [], sho
             if (a.type === 'folder' && b.type !== 'folder') return -1;
             if (a.type !== 'folder' && b.type === 'folder') return 1;
 
-            if (sortBy === 'date') {
+            if (sortBy === 'custom') {
+                return (a.displayOrder ?? 0) - (b.displayOrder ?? 0);
+            } else if (sortBy === 'date') {
                 return new Date(b.date).getTime() - new Date(a.date).getTime();
             } else {
                 return a.title.localeCompare(b.title);
@@ -222,8 +224,9 @@ export default function ResourcesSection({ resources: initialResources = [], sho
                                 onChange={(e) => setSortBy(e.target.value as any)}
                                 className="bg-background text-foreground text-sm font-medium outline-none cursor-pointer rounded px-1"
                             >
-                                <option value="date">Newest First</option>
+                                <option value="custom">Default Order</option>
                                 <option value="name">A-Z</option>
+                                <option value="date">Newest First</option>
                             </select>
 
                             <div className="h-4 w-px bg-border hidden md:block" />
@@ -310,7 +313,6 @@ export default function ResourcesSection({ resources: initialResources = [], sho
                                                         <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${resource.type === 'folder' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400' : 'bg-muted text-muted-foreground'}`}>
                                                             {resource.type}
                                                         </span>
-                                                        <span className="text-xs text-muted-foreground">{formatDateIndian(resource.date)}</span>
                                                     </div>
                                                     <h3 className="font-bold text-lg mb-1 line-clamp-1">{resource.title}</h3>
                                                     <p className="text-sm text-muted-foreground line-clamp-2">{resource.description || "No description"}</p>
@@ -362,9 +364,6 @@ export default function ResourcesSection({ resources: initialResources = [], sho
                                             <div className="flex-1 min-w-0">
                                                 <h3 className="font-bold text-foreground truncate">{resource.title}</h3>
                                                 <p className="text-xs text-muted-foreground truncate">{resource.description || "No description"}</p>
-                                            </div>
-                                            <div className="text-xs text-muted-foreground whitespace-nowrap hidden sm:block">
-                                                {formatDateIndian(resource.date)}
                                             </div>
                                             {resource.type !== 'folder' && (
                                                 <div className="flex items-center gap-2">

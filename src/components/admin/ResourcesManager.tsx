@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, Link as LinkIcon, FileText, Save, Loader2, X, BookOpen, Upload, Check, AlertCircle } from "lucide-react";
+import { Plus, Link as LinkIcon, FileText, Save, Loader2, X, BookOpen, Upload, Check, AlertCircle, ArrowUp, ArrowDown } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { dataService, Resource } from "@/services/dataService";
 import { uploadService } from "@/services/uploadService";
@@ -140,6 +140,31 @@ export default function ResourcesManager() {
         });
     };
 
+    const moveItem = async (index: number, direction: "up" | "down") => {
+        const targetIndex = direction === "up" ? index - 1 : index + 1;
+        if (targetIndex < 0 || targetIndex >= resources.length) return;
+
+        const newResources = [...resources];
+        const temp = newResources[index];
+        newResources[index] = newResources[targetIndex];
+        newResources[targetIndex] = temp;
+
+        const updatedWithOrder = newResources.map((item, idx) => ({
+            ...item,
+            displayOrder: idx
+        }));
+
+        setResources(updatedWithOrder);
+
+        try {
+            await dataService.updateResourcesOrder(
+                updatedWithOrder.map((item, idx) => ({ id: item.id, displayOrder: idx }))
+            );
+        } catch (err) {
+            console.error("Failed to save reordered items", err);
+        }
+    };
+
     // --- Bulk Upload Handlers ---
     const handleBulkFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         const files = Array.from(e.target.files || []);
@@ -270,7 +295,7 @@ export default function ResourcesManager() {
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     <AnimatePresence>
-                        {resources.map((resource) => {
+                        {resources.map((resource, index) => {
                             const isPdf = isPdfUrl(resource.url, resource.type);
 
                             return (
@@ -304,6 +329,22 @@ export default function ResourcesManager() {
                                                 <div className="flex justify-between items-start">
                                                     <h3 className="font-bold text-foreground truncate">{resource.title}</h3>
                                                     <div className="flex gap-1">
+                                                        <AdminButton
+                                                            onClick={(e) => { e.stopPropagation(); moveItem(index, "up"); }}
+                                                            disabled={index === 0}
+                                                            size="sm"
+                                                            variant="secondary"
+                                                            icon={<ArrowUp className="w-3.5 h-3.5" />}
+                                                            title="Move Up"
+                                                        />
+                                                        <AdminButton
+                                                            onClick={(e) => { e.stopPropagation(); moveItem(index, "down"); }}
+                                                            disabled={index === resources.length - 1}
+                                                            size="sm"
+                                                            variant="secondary"
+                                                            icon={<ArrowDown className="w-3.5 h-3.5" />}
+                                                            title="Move Down"
+                                                        />
                                                         {isPdf && (
                                                             <AdminButton
                                                                 onClick={(e) => { e.stopPropagation(); setSelectedReaderResource(resource); }}
@@ -334,7 +375,6 @@ export default function ResourcesManager() {
                                                 <span className="text-[10px] uppercase font-bold tracking-wider opacity-70 border border-border px-1.5 py-0.5 rounded-md">
                                                     {resource.type}
                                                 </span>
-                                                {resource.type !== 'folder' && <span className="text-xs text-muted-foreground">{formatDateIndian(resource.date)}</span>}
                                             </div>
                                         </div>
                                     </div>

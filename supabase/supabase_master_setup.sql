@@ -247,6 +247,7 @@ create table if not exists public.resources (
   parent_id uuid references public.resources(id) on delete cascade
 );
 alter table public.resources add column if not exists parent_id uuid references public.resources(id) on delete cascade;
+alter table public.resources add column if not exists display_order integer default 0;
 alter table public.resources drop constraint if exists resources_type_check;
 alter table public.resources add constraint resources_type_check check (type in ('file', 'link', 'folder'));
 
