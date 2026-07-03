@@ -555,7 +555,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
         };
     };
 
-    // Helper: Render individual PDF page onto its canvas with High-DPI scaling and Offscreen Double-Buffering
+    // Helper: Render individual PDF page onto its canvas with Ultra-High-DPI sharp font rendering and Offscreen Double-Buffering
     const renderPageToCanvas = async (
         pdfDoc: any, 
         pageNum: number, 
@@ -576,8 +576,10 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
             const scaleY = pageHeight / viewport.height;
             const fitScale = Math.min(scaleX, scaleY);
             
-            const dpr = window.devicePixelRatio || 1;
-            const qualityMultiplier = 1.5; // Boost resolution by 1.5x for print-quality sharp text
+            const dpr = typeof window !== "undefined" ? (window.devicePixelRatio || 1) : 1;
+            // Boost resolution to 2.2x+ at 100% and scale further up when zoomed for crisp vector-sharp typography
+            const currentZoom = scaleRef.current || 1;
+            const qualityMultiplier = Math.max(currentZoom, 2.2);
             const renderScale = fitScale * dpr * qualityMultiplier;
             const finalViewport = page.getViewport({ scale: renderScale });
             
@@ -588,11 +590,15 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
             offscreen.width = targetWidth;
             offscreen.height = targetHeight;
             
-            const offscreenCtx = offscreen.getContext("2d");
+            const offscreenCtx = offscreen.getContext("2d", { alpha: false });
             if (offscreenCtx) {
+                offscreenCtx.imageSmoothingEnabled = true;
+                offscreenCtx.imageSmoothingQuality = "high";
+
                 const renderTask = page.render({
                     canvasContext: offscreenCtx,
-                    viewport: finalViewport
+                    viewport: finalViewport,
+                    intent: "print"
                 });
                 renderTasksRef.current[taskKey] = renderTask;
                 await renderTask.promise;
@@ -603,8 +609,10 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
                     canvas.height = targetHeight;
                 }
 
-                const ctx = canvas.getContext("2d");
+                const ctx = canvas.getContext("2d", { alpha: false });
                 if (ctx) {
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = "high";
                     ctx.setTransform(1, 0, 0, 1, 0, 0);
                     ctx.clearRect(0, 0, canvas.width, canvas.height);
                     ctx.drawImage(offscreen, 0, 0);
