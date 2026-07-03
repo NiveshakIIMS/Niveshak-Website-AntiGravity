@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, Link as LinkIcon, FileText, Image as ImageIcon, Save, Loader2, X, BookOpen } from "lucide-react";
+import { Plus, Link as LinkIcon, FileText, Image as ImageIcon, Save, Loader2, X, BookOpen, Upload, Check, AlertCircle } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { dataService, Resource } from "@/services/dataService";
 import { uploadService } from "@/services/uploadService";
@@ -12,6 +12,13 @@ import AdminButton from "./AdminButton";
 import PdfCoverThumbnail from "../PdfCoverThumbnail";
 import MagazineReader from "../MagazineReader";
 import { isPdfUrl, generateAndUploadPdfCover } from "@/lib/pdfUtils";
+
+interface BulkFileItem {
+    file: File;
+    title: string;
+    status: "pending" | "uploading" | "generating_cover" | "saving" | "done" | "error";
+    errorMsg?: string;
+}
 
 export default function ResourcesManager() {
     const [resources, setResources] = useState<Resource[]>([]);
@@ -23,7 +30,7 @@ export default function ResourcesManager() {
     const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
     const [breadcrumbs, setBreadcrumbs] = useState<{ id: string, title: string }[]>([]);
 
-    // Form State
+    // Form State (Single Edit)
     const [isEditing, setIsEditing] = useState(false);
     const [currentResource, setCurrentResource] = useState<Resource>({
         id: "",
@@ -35,6 +42,11 @@ export default function ResourcesManager() {
         date: new Date().toISOString().split('T')[0],
         parentId: null
     });
+
+    // Bulk Upload State
+    const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+    const [bulkItems, setBulkItems] = useState<BulkFileItem[]>([]);
+    const [isBulkUploading, setIsBulkUploading] = useState(false);
 
     useEffect(() => {
         loadResources(currentFolderId);
@@ -128,6 +140,78 @@ export default function ResourcesManager() {
         });
     };
 
+    // --- Bulk Upload Handlers ---
+    const handleBulkFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const files = Array.from(e.target.files || []);
+        if (files.length === 0) return;
+
+        const newItems: BulkFileItem[] = files.map(file => ({
+            file,
+            title: file.name.replace(/\.[^/.]+$/, ""), // Strip extension for default title
+            status: "pending"
+        }));
+
+        setBulkItems(prev => [...prev, ...newItems]);
+    };
+
+    const removeBulkItem = (index: number) => {
+        if (isBulkUploading) return;
+        setBulkItems(prev => prev.filter((_, i) => i !== index));
+    };
+
+    const updateBulkItemTitle = (index: number, newTitle: string) => {
+        if (isBulkUploading) return;
+        setBulkItems(prev => prev.map((item, i) => i === index ? { ...item, title: newTitle } : item));
+    };
+
+    const processBulkUpload = async () => {
+        if (bulkItems.length === 0 || isBulkUploading) return;
+        setIsBulkUploading(true);
+
+        const todayStr = new Date().toISOString().split('T')[0];
+
+        for (let i = 0; i < bulkItems.length; i++) {
+            const item = bulkItems[i];
+            if (item.status === "done") continue;
+
+            try {
+                // 1. Upload file to Cloudflare R2
+                setBulkItems(prev => prev.map((it, idx) => idx === i ? { ...it, status: "uploading" } : it));
+                const filename = `resources/${Date.now()}_${item.file.name}`;
+                const publicUrl = await uploadService.uploadFile(item.file, filename);
+
+                // 2. Auto-generate cover if PDF
+                let coverUrl: string | null = null;
+                const isPdf = item.file.type === "application/pdf" || item.file.name.toLowerCase().endsWith(".pdf");
+
+                if (isPdf) {
+                    setBulkItems(prev => prev.map((it, idx) => idx === i ? { ...it, status: "generating_cover" } : it));
+                    coverUrl = await generateAndUploadPdfCover(publicUrl);
+                }
+
+                // 3. Save resource record to Supabase
+                setBulkItems(prev => prev.map((it, idx) => idx === i ? { ...it, status: "saving" } : it));
+                await dataService.createResource({
+                    title: item.title || item.file.name.replace(/\.[^/.]+$/, ""),
+                    description: "",
+                    type: "file",
+                    url: publicUrl,
+                    coverImage: coverUrl || "",
+                    date: todayStr,
+                    parentId: currentFolderId
+                });
+
+                setBulkItems(prev => prev.map((it, idx) => idx === i ? { ...it, status: "done" } : it));
+            } catch (err: any) {
+                console.error(`Bulk upload failed for ${item.file.name}:`, err);
+                setBulkItems(prev => prev.map((it, idx) => idx === i ? { ...it, status: "error", errorMsg: err.message || "Upload failed" } : it));
+            }
+        }
+
+        setIsBulkUploading(false);
+        await loadResources(currentFolderId);
+    };
+
     return (
         <div className="p-4 sm:p-8 space-y-6 sm:space-y-8 bg-background min-h-full">
             <div className="flex flex-col gap-4">
@@ -136,12 +220,19 @@ export default function ResourcesManager() {
                         <h2 className="text-3xl font-bold text-foreground">Resources</h2>
                         <p className="text-muted-foreground">Manage documents, links, and folders.</p>
                     </div>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         <AdminButton
                             onClick={() => { resetForm(); setCurrentResource(prev => ({ ...prev, type: 'folder' })); setIsEditing(true); }}
                             icon={<Plus className="w-5 h-5" />}
                         >
                             New Folder
+                        </AdminButton>
+                        <AdminButton
+                            onClick={() => { setBulkItems([]); setIsBulkModalOpen(true); }}
+                            icon={<Upload className="w-5 h-5" />}
+                            variant="secondary"
+                        >
+                            Bulk Upload
                         </AdminButton>
                         <AdminButton
                             onClick={() => { resetForm(); setIsEditing(true); }}
@@ -259,7 +350,7 @@ export default function ResourcesManager() {
                 </div>
             )}
 
-            {/* Edit Modal */}
+            {/* Single Edit Modal */}
             <AnimatePresence>
                 {isEditing && (
                     <motion.div
@@ -304,7 +395,7 @@ export default function ResourcesManager() {
                                         value={currentResource.title}
                                         onChange={e => setCurrentResource({ ...currentResource, title: e.target.value })}
                                         className="w-full p-2 border border-input rounded-lg bg-background text-foreground"
-                                        placeholder="Name..."
+                                        placeholder="Resource Title..."
                                         autoFocus
                                     />
                                 </div>
@@ -346,6 +437,14 @@ export default function ResourcesManager() {
                                         <MediaInput
                                             label="PDF Document (Stored directly in Cloudflare R2)"
                                             value={currentResource.url || ""}
+                                            onFileSelect={(file) => {
+                                                // Extract filename without extension as default title if title is empty
+                                                const cleanTitle = file.name.replace(/\.[^/.]+$/, "");
+                                                setCurrentResource(prev => ({
+                                                    ...prev,
+                                                    title: prev.title || cleanTitle
+                                                }));
+                                            }}
                                             onChange={async (url) => {
                                                 setCurrentResource(prev => ({ ...prev, url: url, type: "file" }));
                                                 if (url && isPdfUrl(url, "file") && !currentResource.coverImage) {
@@ -385,6 +484,169 @@ export default function ResourcesManager() {
                                 >
                                     Save
                                 </AdminButton>
+                            </div>
+                        </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
+            {/* Bulk Upload Modal */}
+            <AnimatePresence>
+                {isBulkModalOpen && (
+                    <motion.div
+                        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                        className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+                        onClick={() => !isBulkUploading && setIsBulkModalOpen(false)}
+                    >
+                        <motion.div
+                            initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }}
+                            className="bg-card w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden border border-border"
+                            onClick={e => e.stopPropagation()}
+                        >
+                            <div className="p-6 border-b border-border flex justify-between items-center bg-muted/20">
+                                <div>
+                                    <h3 className="text-xl font-bold flex items-center gap-2">
+                                        <Upload className="w-5 h-5 text-accent" /> Bulk Upload PDF Documents
+                                    </h3>
+                                    <p className="text-xs text-muted-foreground mt-1">
+                                        Select multiple files at once. Titles are auto-generated from filenames (without extension) and covers from page 1.
+                                    </p>
+                                </div>
+                                <button
+                                    onClick={() => setIsBulkModalOpen(false)}
+                                    disabled={isBulkUploading}
+                                    className="p-2 hover:bg-muted rounded-full disabled:opacity-50"
+                                >
+                                    <X className="w-5 h-5 text-muted-foreground" />
+                                </button>
+                            </div>
+
+                            <div className="p-6 space-y-4 max-h-[65vh] overflow-y-auto">
+                                {/* File Dropzone Input */}
+                                <label className={`flex flex-col items-center justify-center p-8 border-2 border-dashed border-border rounded-xl cursor-pointer hover:bg-muted/30 transition-colors ${isBulkUploading ? 'pointer-events-none opacity-50' : ''}`}>
+                                    <input
+                                        type="file"
+                                        multiple
+                                        accept="application/pdf,image/*"
+                                        className="hidden"
+                                        onChange={handleBulkFileSelect}
+                                        disabled={isBulkUploading}
+                                    />
+                                    <div className="p-3 bg-muted rounded-full mb-3 text-accent">
+                                        <Upload className="w-8 h-8" />
+                                    </div>
+                                    <span className="text-base font-bold text-foreground">Click or Drag Files to Upload</span>
+                                    <span className="text-xs text-muted-foreground mt-1">Select multiple PDFs or documents at once</span>
+                                </label>
+
+                                {/* Selected Files Queue */}
+                                {bulkItems.length > 0 && (
+                                    <div className="space-y-3 pt-2">
+                                        <div className="flex justify-between items-center">
+                                            <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                                                Selected Files ({bulkItems.length})
+                                            </h4>
+                                            {!isBulkUploading && (
+                                                <button
+                                                    onClick={() => setBulkItems([])}
+                                                    className="text-xs text-red-500 hover:underline font-semibold"
+                                                >
+                                                    Clear All
+                                                </button>
+                                            )}
+                                        </div>
+
+                                        <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                                            {bulkItems.map((item, idx) => (
+                                                <div
+                                                    key={idx}
+                                                    className="flex items-center gap-3 p-3 bg-muted/40 rounded-xl border border-border"
+                                                >
+                                                    <div className="w-8 h-8 rounded-lg bg-accent/10 text-accent flex items-center justify-center flex-shrink-0 font-bold text-xs">
+                                                        {idx + 1}
+                                                    </div>
+
+                                                    <div className="flex-1 min-w-0">
+                                                        <input
+                                                            type="text"
+                                                            value={item.title}
+                                                            onChange={(e) => updateBulkItemTitle(idx, e.target.value)}
+                                                            disabled={isBulkUploading}
+                                                            className="w-full bg-background border border-input px-2.5 py-1 rounded-md text-xs font-bold text-foreground outline-none focus:ring-1 focus:ring-accent"
+                                                            placeholder="Title..."
+                                                        />
+                                                        <p className="text-[10px] text-muted-foreground truncate mt-0.5">
+                                                            Filename: {item.file.name} ({(item.file.size / 1024 / 1024).toFixed(2)} MB)
+                                                        </p>
+                                                    </div>
+
+                                                    {/* Status Indicator */}
+                                                    <div className="flex items-center gap-2 flex-shrink-0">
+                                                        {item.status === "pending" && <span className="text-xs text-muted-foreground">Ready</span>}
+                                                        {item.status === "uploading" && (
+                                                            <span className="text-xs text-blue-500 font-semibold flex items-center gap-1">
+                                                                <Loader2 className="w-3.5 h-3.5 animate-spin" /> Uploading to R2...
+                                                            </span>
+                                                        )}
+                                                        {item.status === "generating_cover" && (
+                                                            <span className="text-xs text-orange-500 font-semibold flex items-center gap-1">
+                                                                <Loader2 className="w-3.5 h-3.5 animate-spin" /> Generating Cover...
+                                                            </span>
+                                                        )}
+                                                        {item.status === "saving" && (
+                                                            <span className="text-xs text-purple-500 font-semibold flex items-center gap-1">
+                                                                <Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving...
+                                                            </span>
+                                                        )}
+                                                        {item.status === "done" && (
+                                                            <span className="text-xs text-emerald-500 font-bold flex items-center gap-1">
+                                                                <Check className="w-4 h-4 text-emerald-500" /> Done
+                                                            </span>
+                                                        )}
+                                                        {item.status === "error" && (
+                                                            <span className="text-xs text-red-500 font-bold flex items-center gap-1" title={item.errorMsg}>
+                                                                <AlertCircle className="w-4 h-4 text-red-500" /> Failed
+                                                            </span>
+                                                        )}
+
+                                                        {!isBulkUploading && (
+                                                            <button
+                                                                onClick={() => removeBulkItem(idx)}
+                                                                className="p-1 hover:bg-red-500/10 text-muted-foreground hover:text-red-500 rounded-md"
+                                                            >
+                                                                <X className="w-4 h-4" />
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="p-4 border-t border-border flex justify-between items-center bg-muted/10">
+                                <span className="text-xs text-muted-foreground font-medium">
+                                    Target Location: <span className="font-bold text-foreground">{breadcrumbs.length > 0 ? breadcrumbs[breadcrumbs.length - 1].title : "Home (Root)"}</span>
+                                </span>
+
+                                <div className="flex gap-2">
+                                    <AdminButton
+                                        onClick={() => setIsBulkModalOpen(false)}
+                                        variant="secondary"
+                                        disabled={isBulkUploading}
+                                    >
+                                        Cancel
+                                    </AdminButton>
+                                    <AdminButton
+                                        onClick={processBulkUpload}
+                                        isLoading={isBulkUploading}
+                                        disabled={bulkItems.length === 0 || bulkItems.every(i => i.status === "done")}
+                                        icon={<Upload className="w-4 h-4" />}
+                                    >
+                                        {isBulkUploading ? "Processing Uploads..." : `Upload All (${bulkItems.length} files)`}
+                                    </AdminButton>
+                                </div>
                             </div>
                         </motion.div>
                     </motion.div>

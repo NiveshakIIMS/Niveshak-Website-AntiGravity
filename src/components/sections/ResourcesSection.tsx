@@ -281,27 +281,27 @@ export default function ResourcesSection({ resources: initialResources = [], sho
 
                                                     {resource.type !== 'folder' && (
                                                         <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 backdrop-blur-[2px] z-10">
-                                                            {isPdf && (
+                                                            {isPdf ? (
                                                                 <button
                                                                     onClick={(e) => {
                                                                         e.stopPropagation();
                                                                         setSelectedReaderResource(resource);
                                                                     }}
-                                                                    className="px-4 py-2 bg-accent text-white rounded-full font-bold text-sm flex items-center gap-1.5 hover:bg-blue-600 transition-all shadow-lg hover:scale-105"
+                                                                    className="px-5 py-2.5 bg-accent text-white rounded-full font-bold text-sm flex items-center gap-2 hover:bg-blue-600 transition-all shadow-lg hover:scale-105"
                                                                 >
                                                                     <BookOpen className="w-4 h-4" /> Read PDF
                                                                 </button>
+                                                            ) : (
+                                                                <a
+                                                                    href={resource.url}
+                                                                    target="_blank"
+                                                                    rel="noreferrer"
+                                                                    className="px-4 py-2 bg-white text-black rounded-full font-bold text-sm flex items-center gap-1.5 hover:bg-white/90 transition-all shadow-lg hover:scale-105"
+                                                                    onClick={e => e.stopPropagation()}
+                                                                >
+                                                                    <ExternalLink className="w-4 h-4" /> Open Link
+                                                                </a>
                                                             )}
-                                                            <a
-                                                                href={resource.url}
-                                                                target="_blank"
-                                                                rel="noreferrer"
-                                                                className="px-4 py-2 bg-white text-black rounded-full font-bold text-sm flex items-center gap-1.5 hover:bg-white/90 transition-all shadow-lg hover:scale-105"
-                                                                onClick={e => e.stopPropagation()}
-                                                            >
-                                                                {resource.type === 'file' ? <Download className="w-4 h-4" /> : <ExternalLink className="w-4 h-4" />}
-                                                                {resource.type === 'file' ? 'Download' : 'Open Link'}
-                                                            </a>
                                                         </div>
                                                     )}
                                                 </div>

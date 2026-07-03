@@ -11,12 +11,13 @@ interface MediaInputProps {
     label?: string;
     value: string;
     onChange: (value: string) => void;
+    onFileSelect?: (file: File) => void;
     placeholder?: string;
     folder?: string;
     accept?: string;
 }
 
-export default function MediaInput({ label, value, onChange, placeholder = "Image URL or Upload", folder = "uploads", accept = "image/*" }: MediaInputProps) {
+export default function MediaInput({ label, value, onChange, onFileSelect, placeholder = "Image URL or Upload", folder = "uploads", accept = "image/*" }: MediaInputProps) {
     const [mode, setMode] = useState<"link" | "upload">("link");
     const [croppingSrc, setCroppingSrc] = useState<string | null>(null);
     const [crop, setCrop] = useState({ x: 0, y: 0 });
@@ -33,6 +34,10 @@ export default function MediaInput({ label, value, onChange, placeholder = "Imag
     const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;
+
+        if (onFileSelect) {
+            onFileSelect(file);
+        }
 
         const isVideo = file.type.startsWith("video/");
         const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
