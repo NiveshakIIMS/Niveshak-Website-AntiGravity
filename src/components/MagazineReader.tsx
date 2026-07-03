@@ -278,27 +278,49 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
                 const clientVal = useRotatedCoords ? e.clientY : e.clientX;
                 const limitVal = useRotatedCoords ? window.innerHeight : window.innerWidth;
 
-                const canFlipNext = !isLoading && (isDouble ? currentPage + 1 < numPages : currentPage < numPages);
+                const canFlipNext = !isLoading && currentPage < numPages;
                 const canFlipPrev = !isLoading && currentPage > 1;
 
-                // Special case for Cover Page (currentPage === 1): clicking anywhere on right half / cover page opens the magazine
-                if (currentPage === 1 && canFlipNext && clientVal > limitVal * 0.35) {
-                    nextPage();
-                    if (showToolbarRef.current) handleUserInteraction();
-                    return;
-                }
+                if (!isDouble) {
+                    // Single Page (One Pager) Mode:
+                    // Left half turns to Previous Page, Right half turns to Next Page
+                    if (clientVal < limitVal * 0.50) {
+                        if (canFlipPrev) {
+                            prevPage();
+                            if (showToolbarRef.current) handleUserInteraction();
+                        }
+                        return;
+                    } else {
+                        if (canFlipNext) {
+                            nextPage();
+                            if (showToolbarRef.current) handleUserInteraction();
+                        }
+                        return;
+                    }
+                } else {
+                    // Double Page Mode:
+                    if (currentPage === 1) {
+                        if (canFlipNext && clientVal > limitVal * 0.35) {
+                            nextPage();
+                            if (showToolbarRef.current) handleUserInteraction();
+                        }
+                        return;
+                    }
 
-                if (clientVal < limitVal * 0.30 && canFlipPrev) {
-                    prevPage();
-                    if (showToolbarRef.current) handleUserInteraction();
-                    return;
+                    if (clientVal < limitVal * 0.50) {
+                        if (canFlipPrev) {
+                            prevPage();
+                            if (showToolbarRef.current) handleUserInteraction();
+                        }
+                        return;
+                    } else {
+                        if (canFlipNext) {
+                            nextPage();
+                            if (showToolbarRef.current) handleUserInteraction();
+                        }
+                        return;
+                    }
                 }
-                if (clientVal > limitVal * 0.70 && canFlipNext) {
-                    nextPage();
-                    if (showToolbarRef.current) handleUserInteraction();
-                    return;
-                }
-                // Clicking in the middle (between 30% and 70%) of the magazine does absolutely nothing
             }
         };
 
@@ -865,7 +887,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
                 {/* Fixed Navigation Overlays */}
                 <button
                     onClick={prevPage}
-                    disabled={isLoading || currentPage === 1}
+                    disabled={isLoading || currentPage <= 1}
                     className="fixed left-6 top-1/2 -translate-y-1/2 p-3 bg-black/60 hover:bg-black/90 disabled:opacity-0 disabled:pointer-events-none text-white rounded-full transition-all duration-300 border border-white/10 hover:border-orange-500 hover:scale-110 z-40 shadow-2xl hidden md:flex items-center justify-center group"
                 >
                     <ChevronLeft className="w-6 h-6 group-hover:-translate-x-0.5 transition-transform" />
@@ -873,7 +895,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
 
                 <button
                     onClick={nextPage}
-                    disabled={isLoading || (isDouble ? currentPage + 1 >= numPages : currentPage === numPages)}
+                    disabled={isLoading || currentPage >= numPages}
                     className="fixed right-6 top-1/2 -translate-y-1/2 p-3 bg-black/60 hover:bg-black/90 disabled:opacity-0 disabled:pointer-events-none text-white rounded-full transition-all duration-300 border border-white/10 hover:border-orange-500 hover:scale-110 z-40 shadow-2xl hidden md:flex items-center justify-center group"
                 >
                     <ChevronRight className="w-6 h-6 group-hover:translate-x-0.5 transition-transform" />
@@ -990,7 +1012,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
                     <div className="flex items-center gap-1">
                         <button
                             onClick={prevPage}
-                            disabled={isLoading || currentPage === 1}
+                            disabled={isLoading || currentPage <= 1}
                             className="p-1.5 hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent rounded-xl transition-all active:scale-90"
                             title="Previous Page"
                         >
@@ -1012,7 +1034,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
 
                         <button
                             onClick={nextPage}
-                            disabled={isLoading || (isDouble ? currentPage + 1 >= numPages : currentPage === numPages)}
+                            disabled={isLoading || currentPage >= numPages}
                             className="p-1.5 hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent rounded-xl transition-all active:scale-90"
                             title="Next Page"
                         >
