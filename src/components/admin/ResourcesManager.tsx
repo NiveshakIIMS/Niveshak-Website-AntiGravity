@@ -2,18 +2,22 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, Link as LinkIcon, FileText, Image as ImageIcon, Save, Loader2, X } from "lucide-react";
+import { Plus, Link as LinkIcon, FileText, Image as ImageIcon, Save, Loader2, X, BookOpen } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { dataService, Resource } from "@/services/dataService";
 import { uploadService } from "@/services/uploadService";
 import MediaInput from "./MediaInput";
 import { formatDateIndian } from "@/lib/dateUtils";
 import AdminButton from "./AdminButton";
+import PdfCoverThumbnail from "../PdfCoverThumbnail";
+import MagazineReader from "../MagazineReader";
+import { isPdfUrl, generateAndUploadPdfCover } from "@/lib/pdfUtils";
 
 export default function ResourcesManager() {
     const [resources, setResources] = useState<Resource[]>([]);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [selectedReaderResource, setSelectedReaderResource] = useState<Resource | null>(null);
 
     // Folder State
     const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
@@ -48,10 +52,6 @@ export default function ResourcesManager() {
             alert("Title is required.");
             return;
         }
-        if (currentResource.type !== 'folder' && !currentResource.url && currentResource.type !== 'file') { // File URL populated after upload, but check anyway
-            // For file/link url is needed, for folder not really (but maybe we keep it consistency)
-            // Check: if type is link, url mandatory. If type is file, url mandatory.
-        }
         if (currentResource.type === 'link' && !currentResource.url) {
             alert("URL is required for external links.");
             return;
@@ -59,11 +59,21 @@ export default function ResourcesManager() {
 
         setSaving(true);
         try {
-            if (currentResource.id) {
-                await dataService.updateResource(currentResource);
+            let finalResource = { ...currentResource };
+
+            // Auto generate & upload PDF cover image to Cloudflare R2 if not provided
+            if (finalResource.url && isPdfUrl(finalResource.url, finalResource.type) && !finalResource.coverImage) {
+                const autoCoverUrl = await generateAndUploadPdfCover(finalResource.url);
+                if (autoCoverUrl) {
+                    finalResource.coverImage = autoCoverUrl;
+                }
+            }
+
+            if (finalResource.id) {
+                await dataService.updateResource(finalResource);
             } else {
                 await dataService.createResource({
-                    ...currentResource,
+                    ...finalResource,
                     parentId: currentFolderId
                 });
             }
@@ -82,7 +92,6 @@ export default function ResourcesManager() {
         if (!confirm("Are you sure you want to delete this resource?")) return;
         try {
             await dataService.deleteResource(id);
-            // Optimistic update or reload
             setResources(resources.filter(r => r.id !== id));
         } catch (e) {
             console.error(e);
@@ -117,16 +126,6 @@ export default function ResourcesManager() {
             date: new Date().toISOString().split('T')[0],
             parentId: currentFolderId
         });
-    };
-
-    const handleFileUpload = async (file: File) => {
-        try {
-            const url = await uploadService.uploadFile(file, "resources");
-            setCurrentResource(prev => ({ ...prev, url: url, type: "file" }));
-        } catch (error) {
-            console.error("Upload failed", error);
-            alert("Upload failed");
-        }
     };
 
     return (
@@ -180,60 +179,77 @@ export default function ResourcesManager() {
             ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     <AnimatePresence>
-                        {resources.map((resource) => (
-                            <motion.div
-                                key={resource.id}
-                                layout
-                                initial={{ opacity: 0, scale: 0.95 }}
-                                animate={{ opacity: 1, scale: 1 }}
-                                exit={{ opacity: 0, scale: 0.95 }}
-                                className={`bg-card border rounded-xl overflow-hidden shadow-sm group hover:shadow-md transition-all ${resource.type === 'folder'
-                                    ? 'border-blue-200 dark:border-blue-900/50 bg-blue-50/50 dark:bg-blue-900/10'
-                                    : 'border-border'
-                                    }`}
-                            >
-                                <div
-                                    className="p-5 flex gap-4 cursor-pointer"
-                                    onClick={() => resource.type === 'folder' ? handleEnterFolder(resource) : null}
-                                >
-                                    <div className={`w-16 h-16 rounded-lg flex items-center justify-center flex-shrink-0 ${resource.type === 'folder' ? 'bg-blue-100 text-blue-600 dark:bg-blue-900 dark:text-blue-400' : 'bg-muted text-muted-foreground'
-                                        }`}>
-                                        {resource.coverImage ? (
-                                            <img src={resource.coverImage} className="w-full h-full object-cover rounded-lg" alt="" />
-                                        ) : (
-                                            resource.type === 'folder' ? <div className="w-8 h-8">📁</div> : (resource.type === 'file' ? <FileText className="w-8 h-8" /> : <LinkIcon className="w-8 h-8" />)
-                                        )}
-                                    </div>
+                        {resources.map((resource) => {
+                            const isPdf = isPdfUrl(resource.url, resource.type);
 
-                                    <div className="flex-1 min-w-0">
-                                        <div className="flex justify-between items-start">
-                                            <h3 className="font-bold text-foreground truncate">{resource.title}</h3>
-                                            <div className="flex gap-1">
-                                                <AdminButton
-                                                    onClick={(e) => { e.stopPropagation(); setCurrentResource(resource); setIsEditing(true); }}
-                                                    size="sm"
-                                                    variant="secondary"
-                                                    icon={<FileText className="w-4 h-4" />}
-                                                />
-                                                <AdminButton
-                                                    onClick={(e) => { e.stopPropagation(); handleDelete(resource.id); }}
-                                                    size="sm"
-                                                    variant="danger"
-                                                    icon={<X className="w-4 h-4" />}
-                                                />
+                            return (
+                                <motion.div
+                                    key={resource.id}
+                                    layout
+                                    initial={{ opacity: 0, scale: 0.95 }}
+                                    animate={{ opacity: 1, scale: 1 }}
+                                    exit={{ opacity: 0, scale: 0.95 }}
+                                    className={`bg-card border rounded-xl overflow-hidden shadow-sm group hover:shadow-md transition-all ${resource.type === 'folder'
+                                        ? 'border-blue-200 dark:border-blue-900/50 bg-blue-50/50 dark:bg-blue-900/10 cursor-pointer'
+                                        : 'border-border'
+                                        }`}
+                                >
+                                    <div
+                                        className="p-5 flex gap-4 cursor-pointer"
+                                        onClick={() => resource.type === 'folder' ? handleEnterFolder(resource) : null}
+                                    >
+                                        <div className={`w-16 h-20 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden ${resource.type === 'folder' ? 'bg-blue-100 text-blue-600 dark:bg-blue-900 dark:text-blue-400' : 'bg-muted text-muted-foreground'}`}>
+                                            {resource.coverImage ? (
+                                                <img src={resource.coverImage} className="w-full h-full object-cover rounded-lg" alt={resource.title} />
+                                            ) : isPdf ? (
+                                                <PdfCoverThumbnail url={resource.url} alt={resource.title} />
+                                            ) : (
+                                                resource.type === 'folder' ? <div className="w-8 h-8">📁</div> : <LinkIcon className="w-8 h-8" />
+                                            )}
+                                        </div>
+
+                                        <div className="flex-1 min-w-0 flex flex-col justify-between">
+                                            <div>
+                                                <div className="flex justify-between items-start">
+                                                    <h3 className="font-bold text-foreground truncate">{resource.title}</h3>
+                                                    <div className="flex gap-1">
+                                                        {isPdf && (
+                                                            <AdminButton
+                                                                onClick={(e) => { e.stopPropagation(); setSelectedReaderResource(resource); }}
+                                                                size="sm"
+                                                                variant="secondary"
+                                                                icon={<BookOpen className="w-4 h-4 text-accent" />}
+                                                                title="Read PDF"
+                                                            />
+                                                        )}
+                                                        <AdminButton
+                                                            onClick={(e) => { e.stopPropagation(); setCurrentResource(resource); setIsEditing(true); }}
+                                                            size="sm"
+                                                            variant="secondary"
+                                                            icon={<FileText className="w-4 h-4" />}
+                                                        />
+                                                        <AdminButton
+                                                            onClick={(e) => { e.stopPropagation(); handleDelete(resource.id); }}
+                                                            size="sm"
+                                                            variant="danger"
+                                                            icon={<X className="w-4 h-4" />}
+                                                        />
+                                                    </div>
+                                                </div>
+                                                <p className="text-sm text-muted-foreground line-clamp-1 mt-1">{resource.description || (resource.type === 'folder' ? "Folder" : "No description")}</p>
+                                            </div>
+
+                                            <div className="flex items-center gap-2 mt-2">
+                                                <span className="text-[10px] uppercase font-bold tracking-wider opacity-70 border border-border px-1.5 py-0.5 rounded-md">
+                                                    {resource.type}
+                                                </span>
+                                                {resource.type !== 'folder' && <span className="text-xs text-muted-foreground">{formatDateIndian(resource.date)}</span>}
                                             </div>
                                         </div>
-                                        <p className="text-sm text-muted-foreground line-clamp-1 mt-1">{resource.description || (resource.type === 'folder' ? "Folder" : "No description")}</p>
-                                        <div className="flex items-center gap-2 mt-2">
-                                            <span className="text-[10px] uppercase font-bold tracking-wider opacity-70 border border-border px-1.5 py-0.5 rounded-md">
-                                                {resource.type}
-                                            </span>
-                                            {resource.type !== 'folder' && <span className="text-xs text-muted-foreground">{formatDateIndian(resource.date)}</span>}
-                                        </div>
                                     </div>
-                                </div>
-                            </motion.div>
-                        ))}
+                                </motion.div>
+                            );
+                        })}
                     </AnimatePresence>
                     {resources.length === 0 && (
                         <div className="col-span-full py-20 text-center text-muted-foreground">
@@ -299,13 +315,13 @@ export default function ResourcesManager() {
                                             <label className="text-xs font-bold text-muted-foreground uppercase mb-1 block">Date</label>
                                             <input
                                                 type="date"
-                                                value={formatDateIndian(currentResource.date)}
+                                                value={currentResource.date ? currentResource.date.split('T')[0] : new Date().toISOString().split('T')[0]}
                                                 onChange={e => setCurrentResource({ ...currentResource, date: e.target.value })}
                                                 className="w-full p-2 border border-input rounded-lg bg-background text-foreground"
                                             />
                                         </div>
                                         <div>
-                                            <label className="text-xs font-bold text-muted-foreground uppercase mb-1 block">Cover Image</label>
+                                            <label className="text-xs font-bold text-muted-foreground uppercase mb-1 block">Cover Image (Optional - Auto generated from PDF page 1 if empty)</label>
                                             <MediaInput
                                                 value={currentResource.coverImage}
                                                 onChange={(url) => setCurrentResource(prev => ({ ...prev, coverImage: url }))}
@@ -321,22 +337,28 @@ export default function ResourcesManager() {
                                         value={currentResource.description}
                                         onChange={e => setCurrentResource({ ...currentResource, description: e.target.value })}
                                         className="w-full p-2 border border-input rounded-lg bg-background text-foreground h-20"
-                                        placeholder="Optional..."
+                                        placeholder="Optional description..."
                                     />
                                 </div>
 
                                 {currentResource.type === 'file' && (
                                     <div>
-                                        <label className="text-xs font-bold text-muted-foreground uppercase mb-1 block">File</label>
-                                        <div className="flex gap-2 items-center">
-                                            <label className="px-3 py-2 bg-muted hover:bg-muted/80 rounded-lg cursor-pointer text-sm font-medium border border-dashed flex items-center gap-2">
-                                                <ImageIcon className="w-4 h-4" /> Upload
-                                                <input type="file" className="hidden" onChange={async (e) => {
-                                                    if (e.target.files?.[0]) await handleFileUpload(e.target.files[0]);
-                                                }} />
-                                            </label>
-                                            {currentResource.url && <span className="text-xs text-blue-500 truncate max-w-[200px]">{currentResource.url}</span>}
-                                        </div>
+                                        <MediaInput
+                                            label="PDF Document (Stored directly in Cloudflare R2)"
+                                            value={currentResource.url || ""}
+                                            onChange={async (url) => {
+                                                setCurrentResource(prev => ({ ...prev, url: url, type: "file" }));
+                                                if (url && isPdfUrl(url, "file") && !currentResource.coverImage) {
+                                                    const autoCover = await generateAndUploadPdfCover(url);
+                                                    if (autoCover) {
+                                                        setCurrentResource(prev => ({ ...prev, coverImage: autoCover }));
+                                                    }
+                                                }
+                                            }}
+                                            placeholder="Upload PDF File or enter PDF file URL"
+                                            accept="application/pdf"
+                                            folder="resources"
+                                        />
                                     </div>
                                 )}
 
@@ -354,20 +376,34 @@ export default function ResourcesManager() {
                                 )}
                             </div>
 
-                             <div className="p-4 border-t border-border flex justify-end gap-2 bg-muted/10">
-                                 <AdminButton onClick={() => setIsEditing(false)} variant="secondary">Cancel</AdminButton>
-                                 <AdminButton
-                                     onClick={handleSave}
-                                     isLoading={saving}
-                                     icon={<Save className="w-4 h-4" />}
-                                 >
-                                     Save
-                                 </AdminButton>
-                             </div>
+                            <div className="p-4 border-t border-border flex justify-end gap-2 bg-muted/10">
+                                <AdminButton onClick={() => setIsEditing(false)} variant="secondary">Cancel</AdminButton>
+                                <AdminButton
+                                    onClick={handleSave}
+                                    isLoading={saving}
+                                    icon={<Save className="w-4 h-4" />}
+                                >
+                                    Save
+                                </AdminButton>
+                            </div>
                         </motion.div>
                     </motion.div>
                 )}
             </AnimatePresence>
+
+            {/* Admin Reader Modal */}
+            {selectedReaderResource && (
+                <MagazineReader
+                    magazine={{
+                        id: selectedReaderResource.id,
+                        title: selectedReaderResource.title,
+                        date: selectedReaderResource.date,
+                        url: selectedReaderResource.url,
+                        coverUrl: selectedReaderResource.coverImage
+                    }}
+                    onClose={() => setSelectedReaderResource(null)}
+                />
+            )}
         </div>
     );
 }

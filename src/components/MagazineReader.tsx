@@ -4,32 +4,25 @@
 import { useEffect, useRef, useState } from "react";
 import { X, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Loader2, Maximize2, Minimize2, BookOpen, Layers } from "lucide-react";
 import { Magazine } from "@/services/dataService";
+import { loadPdfjs } from "@/lib/pdfUtils";
+import { formatDateIndian } from "@/lib/dateUtils";
 
-interface MagazineReaderProps {
-    magazine: Magazine;
-    onClose: () => void;
+export interface ReadableDocument {
+    id?: string;
+    title: string;
+    issueMonth?: string;
+    issueYear?: string;
+    date?: string;
+    coverUrl?: string;
+    coverImage?: string;
+    pdfUrl?: string;
+    uploadedPdfUrl?: string;
+    url?: string;
 }
 
-let pdfjsPromise: Promise<any> | null = null;
-
-function loadPdfjs(): Promise<any> {
-    if (typeof window === 'undefined') return Promise.resolve(null);
-    if ((window as any).pdfjsLib) return Promise.resolve((window as any).pdfjsLib);
-
-    if (!pdfjsPromise) {
-        pdfjsPromise = new Promise((resolve, reject) => {
-            const script = document.createElement('script');
-            script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-            script.onload = () => {
-                const pdfjs = (window as any).pdfjsLib;
-                pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-                resolve(pdfjs);
-            };
-            script.onerror = (err) => reject(err);
-            document.head.appendChild(script);
-        });
-    }
-    return pdfjsPromise;
+interface MagazineReaderProps {
+    magazine: ReadableDocument;
+    onClose: () => void;
 }
 
 export default function MagazineReader({ magazine, onClose }: MagazineReaderProps) {
@@ -122,7 +115,7 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
     // 2. Load PDF document
     useEffect(() => {
         let active = true;
-        const targetUrl = magazine.uploadedPdfUrl || magazine.pdfUrl;
+        const targetUrl = magazine.uploadedPdfUrl || magazine.pdfUrl || magazine.url || "";
         setIsLoading(true);
         loadPdfjs()
             .then(async (pdfjs) => {
@@ -806,7 +799,13 @@ export default function MagazineReader({ magazine, onClose }: MagazineReaderProp
             >
                 <div className="flex flex-col min-w-0 pr-4">
                     <span className="font-bold text-xs sm:text-sm text-[#00A8E8] tracking-wide uppercase whitespace-normal">{magazine.title}</span>
-                    <span className="text-[10px] text-gray-400 font-medium">{magazine.issueMonth} {magazine.issueYear}</span>
+                    <span className="text-[10px] text-gray-400 font-medium">
+                        {(magazine.issueMonth || magazine.issueYear) 
+                            ? `${magazine.issueMonth || ''} ${magazine.issueYear || ''}`.trim()
+                            : magazine.date 
+                                ? formatDateIndian(magazine.date) 
+                                : ""}
+                    </span>
                 </div>
 
                 <button

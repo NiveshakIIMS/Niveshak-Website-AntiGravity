@@ -5,8 +5,11 @@ import { useState, useMemo, useEffect } from "react";
 import { formatDateIndian } from "@/lib/dateUtils";
 import { motion, AnimatePresence } from "framer-motion";
 import { dataService, Resource } from "@/services/dataService";
-import { FileText, Link as LinkIcon, Download, ExternalLink, Calendar, Folder, Search, Grid, List, Loader2 } from "lucide-react";
+import { FileText, Link as LinkIcon, Download, ExternalLink, Calendar, Folder, Search, Grid, List, Loader2, BookOpen } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
+import MagazineReader from "../MagazineReader";
+import PdfCoverThumbnail from "../PdfCoverThumbnail";
+import { isPdfUrl } from "@/lib/pdfUtils";
 
 interface ResourcesSectionProps {
     resources?: Resource[];
@@ -18,6 +21,7 @@ interface ResourcesSectionProps {
 export default function ResourcesSection({ resources: initialResources = [], showTitle = true, limit, bgColor = "bg-muted/30" }: ResourcesSectionProps) {
     const [resources, setResources] = useState<Resource[]>(initialResources);
     const [isLoading, setIsLoading] = useState(initialResources.length === 0);
+    const [selectedReaderResource, setSelectedReaderResource] = useState<Resource | null>(null);
 
     useEffect(() => {
         if (initialResources.length === 0) {
@@ -50,6 +54,7 @@ export default function ResourcesSection({ resources: initialResources = [], sho
             supabase.removeChannel(channel);
         };
     }, [initialResources]);
+
     // State
     const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
     const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
@@ -242,79 +247,156 @@ export default function ResourcesSection({ resources: initialResources = [], sho
                         : "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6")
                     : "space-y-3"}>
                     <AnimatePresence mode="popLayout">
-                        {filteredResources.map((resource) => (
-                            <motion.div
-                                key={resource.id}
-                                layout
-                                initial={{ opacity: 0, scale: 0.95 }}
-                                animate={{ opacity: 1, scale: 1 }}
-                                exit={{ opacity: 0, scale: 0.95 }}
-                                className={
-                                    viewMode === 'grid'
-                                        ? `group bg-card border rounded-2xl overflow-hidden hover:shadow-lg transition-all ${resource.type === 'folder' ? 'border-blue-200 dark:border-blue-900/50 bg-blue-50/50 dark:bg-blue-900/10' : 'border-border'} ${filteredResources.length < 3 ? 'w-full md:w-[350px]' : ''}`
-                                        : `group flex items-center gap-4 p-4 bg-card border rounded-xl hover:shadow-md transition-all ${resource.type === 'folder' ? 'border-blue-200 bg-blue-50/30' : 'border-border'}`
-                                }
-                                onClick={() => !isHomepage && resource.type === 'folder' && setCurrentFolderId(resource.id)}
-                            >
-                                {/* Grid View */}
-                                {viewMode === 'grid' ? (
-                                    <>
-                                        <div className="aspect-[2/1] bg-muted relative overflow-hidden isolate">
-                                            {resource.coverImage ? (
-                                                <img src={resource.coverImage} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" alt="" />
-                                            ) : (
-                                                <div className="w-full h-full flex items-center justify-center">
-                                                    {resource.type === 'folder' ? <Folder className="w-12 h-12 text-blue-500" /> :
-                                                        resource.type === 'file' ? <FileText className="w-12 h-12 text-muted-foreground/50" /> : <LinkIcon className="w-12 h-12 text-muted-foreground/50" />}
+                        {filteredResources.map((resource) => {
+                            const isPdf = isPdfUrl(resource.url, resource.type);
+
+                            return (
+                                <motion.div
+                                    key={resource.id}
+                                    layout
+                                    initial={{ opacity: 0, scale: 0.95 }}
+                                    animate={{ opacity: 1, scale: 1 }}
+                                    exit={{ opacity: 0, scale: 0.95 }}
+                                    className={
+                                        viewMode === 'grid'
+                                            ? `group flex flex-col justify-between bg-card border rounded-2xl overflow-hidden hover:shadow-lg transition-all ${resource.type === 'folder' ? 'border-blue-200 dark:border-blue-900/50 bg-blue-50/50 dark:bg-blue-900/10 cursor-pointer' : 'border-border'} ${filteredResources.length < 3 ? 'w-full md:w-[350px]' : ''}`
+                                            : `group flex items-center gap-4 p-4 bg-card border rounded-xl hover:shadow-md transition-all ${resource.type === 'folder' ? 'border-blue-200 bg-blue-50/30 cursor-pointer' : 'border-border'}`
+                                    }
+                                    onClick={() => resource.type === 'folder' && setCurrentFolderId(resource.id)}
+                                >
+                                    {/* Grid View */}
+                                    {viewMode === 'grid' ? (
+                                        <>
+                                            <div>
+                                                <div className="aspect-[16/10] bg-muted relative overflow-hidden isolate">
+                                                    {resource.coverImage ? (
+                                                        <img src={resource.coverImage} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" alt={resource.title} />
+                                                    ) : isPdf ? (
+                                                        <PdfCoverThumbnail url={resource.url} alt={resource.title} />
+                                                    ) : (
+                                                        <div className="w-full h-full flex items-center justify-center">
+                                                            {resource.type === 'folder' ? <Folder className="w-12 h-12 text-blue-500" /> : <LinkIcon className="w-12 h-12 text-muted-foreground/50" />}
+                                                        </div>
+                                                    )}
+
+                                                    {resource.type !== 'folder' && (
+                                                        <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2 backdrop-blur-[2px] z-10">
+                                                            {isPdf && (
+                                                                <button
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        setSelectedReaderResource(resource);
+                                                                    }}
+                                                                    className="px-4 py-2 bg-accent text-white rounded-full font-bold text-sm flex items-center gap-1.5 hover:bg-blue-600 transition-all shadow-lg hover:scale-105"
+                                                                >
+                                                                    <BookOpen className="w-4 h-4" /> Read PDF
+                                                                </button>
+                                                            )}
+                                                            <a
+                                                                href={resource.url}
+                                                                target="_blank"
+                                                                rel="noreferrer"
+                                                                className="px-4 py-2 bg-white text-black rounded-full font-bold text-sm flex items-center gap-1.5 hover:bg-white/90 transition-all shadow-lg hover:scale-105"
+                                                                onClick={e => e.stopPropagation()}
+                                                            >
+                                                                {resource.type === 'file' ? <Download className="w-4 h-4" /> : <ExternalLink className="w-4 h-4" />}
+                                                                {resource.type === 'file' ? 'Download' : 'Open Link'}
+                                                            </a>
+                                                        </div>
+                                                    )}
                                                 </div>
-                                            )}
+                                                <div className="p-5">
+                                                    <div className="flex items-center gap-2 mb-2">
+                                                        <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${resource.type === 'folder' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400' : 'bg-muted text-muted-foreground'}`}>
+                                                            {resource.type}
+                                                        </span>
+                                                        <span className="text-xs text-muted-foreground">{formatDateIndian(resource.date)}</span>
+                                                    </div>
+                                                    <h3 className="font-bold text-lg mb-1 line-clamp-1">{resource.title}</h3>
+                                                    <p className="text-sm text-muted-foreground line-clamp-2">{resource.description || "No description"}</p>
+                                                </div>
+                                            </div>
 
                                             {resource.type !== 'folder' && (
-                                                <div className="absolute inset-0 bg-black/60 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-[2px] z-10">
+                                                <div className="p-5 pt-0 mt-auto">
+                                                    <div className="flex gap-2 w-full pt-3 border-t border-border">
+                                                        {isPdf && (
+                                                            <button
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    setSelectedReaderResource(resource);
+                                                                }}
+                                                                className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-accent text-white font-bold text-sm shadow-md shadow-accent/25 hover:bg-blue-600 active:scale-95 transition-all"
+                                                            >
+                                                                <BookOpen className="w-4 h-4" /> Read
+                                                            </button>
+                                                        )}
+                                                        <a
+                                                            href={resource.url}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            onClick={(e) => e.stopPropagation()}
+                                                            className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-muted text-muted-foreground border border-border font-bold text-sm hover:bg-muted/80 hover:text-foreground active:scale-95 transition-all ${isPdf ? "flex-1" : "w-full"}`}
+                                                        >
+                                                            {resource.type === 'file' ? <FileText className="w-4 h-4" /> : <ExternalLink className="w-4 h-4" />}
+                                                            {resource.type === 'file' ? 'PDF' : 'Link'}
+                                                        </a>
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </>
+                                    ) : (
+                                        /* List View */
+                                        <>
+                                            <div className={`w-12 h-12 rounded-lg flex-shrink-0 flex items-center justify-center overflow-hidden ${resource.type === 'folder' ? 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-400' : 'bg-muted text-muted-foreground'}`}>
+                                                {resource.coverImage ? (
+                                                    <img src={resource.coverImage} alt="" className="w-full h-full object-cover" />
+                                                ) : resource.type === 'folder' ? (
+                                                    <Folder className="w-6 h-6" />
+                                                ) : isPdf ? (
+                                                    <FileText className="w-6 h-6 text-accent" />
+                                                ) : (
+                                                    <LinkIcon className="w-6 h-6" />
+                                                )}
+                                            </div>
+                                            <div className="flex-1 min-w-0">
+                                                <h3 className="font-bold text-foreground truncate">{resource.title}</h3>
+                                                <p className="text-xs text-muted-foreground truncate">{resource.description || "No description"}</p>
+                                            </div>
+                                            <div className="text-xs text-muted-foreground whitespace-nowrap hidden sm:block">
+                                                {formatDateIndian(resource.date)}
+                                            </div>
+                                            {resource.type !== 'folder' && (
+                                                <div className="flex items-center gap-2">
+                                                    {isPdf && (
+                                                        <button
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                setSelectedReaderResource(resource);
+                                                            }}
+                                                            className="flex items-center gap-1.5 px-3 py-1.5 bg-accent text-white rounded-lg font-bold text-xs hover:bg-blue-600 transition-all shadow-sm"
+                                                            title="Read Document"
+                                                        >
+                                                            <BookOpen className="w-3.5 h-3.5" /> Read
+                                                        </button>
+                                                    )}
                                                     <a
-                                                        href={resource.url} target="_blank" rel="noreferrer"
-                                                        className="px-6 py-2 bg-white text-black rounded-full font-bold text-sm transform translate-y-0 md:translate-y-2 md:group-hover:translate-y-0 transition-all hover:bg-white/90"
+                                                        href={resource.url}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="p-2 hover:bg-muted rounded-full text-muted-foreground hover:text-foreground transition-colors"
                                                         onClick={e => e.stopPropagation()}
+                                                        title={resource.type === 'file' ? 'Download PDF' : 'Open Link'}
                                                     >
-                                                        {resource.type === 'file' ? 'Download' : 'Open Link'}
+                                                        <ExternalLink className="w-5 h-5" />
                                                     </a>
                                                 </div>
                                             )}
-                                        </div>
-                                        <div className="p-5">
-                                            <div className="flex items-center gap-2 mb-2">
-                                                <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${resource.type === 'folder' ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400' : 'bg-muted text-muted-foreground'
-                                                    }`}>
-                                                    {resource.type}
-                                                </span>
-                                                <span className="text-xs text-muted-foreground">{formatDateIndian(resource.date)}</span>
-                                            </div>
-                                            <h3 className="font-bold text-lg mb-1 line-clamp-1">{resource.title}</h3>
-                                            <p className="text-sm text-muted-foreground line-clamp-2">{resource.description || "No description"}</p>
-                                        </div>
-                                    </>
-                                ) : (
-                                    /* List View */
-                                    <>
-                                        <div className={`w-12 h-12 rounded-lg flex-shrink-0 flex items-center justify-center ${resource.type === 'folder' ? 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-400' : 'bg-muted text-muted-foreground'}`}>
-                                            {resource.type === 'folder' ? <Folder className="w-6 h-6" /> : (resource.type === 'file' ? <FileText className="w-6 h-6" /> : <LinkIcon className="w-6 h-6" />)}
-                                        </div>
-                                        <div className="flex-1 min-w-0">
-                                            <h3 className="font-bold text-foreground truncate">{resource.title}</h3>
-                                            <p className="text-xs text-muted-foreground truncate">{resource.description}</p>
-                                        </div>
-                                        <div className="text-xs text-muted-foreground whitespace-nowrap hidden sm:block">
-                                            {formatDateIndian(resource.date)}
-                                        </div>
-                                        {resource.type !== 'folder' && (
-                                            <a href={resource.url} target="_blank" rel="noreferrer" className="p-2 hover:bg-muted rounded-full text-blue-600" onClick={e => e.stopPropagation()}>
-                                                <ExternalLink className="w-5 h-5" />
-                                            </a>
-                                        )}
-                                    </>
-                                )}
-                            </motion.div>
-                        ))}
+                                        </>
+                                    )}
+                                </motion.div>
+                            );
+                        })}
                     </AnimatePresence>
                     {filteredResources.length === 0 && (
                         <div className="col-span-full py-12 text-center text-muted-foreground">
@@ -327,6 +409,20 @@ export default function ResourcesSection({ resources: initialResources = [], sho
                     <div className="text-center text-sm text-muted-foreground pt-8">
                         Showing {filteredResources.length} item(s)
                     </div>
+                )}
+
+                {/* PDF Reader Modal */}
+                {selectedReaderResource && (
+                    <MagazineReader
+                        magazine={{
+                            id: selectedReaderResource.id,
+                            title: selectedReaderResource.title,
+                            date: selectedReaderResource.date,
+                            url: selectedReaderResource.url,
+                            coverUrl: selectedReaderResource.coverImage
+                        }}
+                        onClose={() => setSelectedReaderResource(null)}
+                    />
                 )}
             </div>
         </section>
