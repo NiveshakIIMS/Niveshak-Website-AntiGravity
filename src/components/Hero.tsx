@@ -14,13 +14,29 @@ interface HeroProps {
     initialSlides?: HeroSlide[];
 }
 
+function areSlidesEqual(a: HeroSlide[], b: HeroSlide[]): boolean {
+    if (a.length !== b.length) return false;
+    return a.every((slide, idx) => {
+        const other = b[idx];
+        return (
+            slide.id === other.id &&
+            slide.imageUrl === other.imageUrl &&
+            slide.title === other.title &&
+            slide.subtitle === other.subtitle &&
+            slide.tagline === other.tagline &&
+            slide.description === other.description &&
+            slide.objectFit === other.objectFit &&
+            slide.timer === other.timer
+        );
+    });
+}
+
 export default function Hero({ initialSlides = [] }: HeroProps) {
     const [opacity, setOpacity] = useState(1);
     const [slides, setSlides] = useState<HeroSlide[]>(initialSlides);
     const [currentSlide, setCurrentSlide] = useState(0);
     const { isLogoInNav, setLogoInNav } = useLogo();
     const [isMounted, setIsMounted] = useState(false);
-
 
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -50,17 +66,20 @@ export default function Hero({ initialSlides = [] }: HeroProps) {
             try {
                 const loadedSlides = await dataService.getHeroSlides();
                 if (loadedSlides && loadedSlides.length > 0) {
-                    setSlides(loadedSlides);
+                    setSlides(prev => {
+                        if (areSlidesEqual(prev, loadedSlides)) {
+                            return prev;
+                        }
+                        return loadedSlides;
+                    });
                 }
             } catch (err) {
                 console.error("Failed to load slides on client:", err);
             }
         };
 
-        // Only fetch slides on client mount if initialSlides was empty/unpopulated
-        if (!initialSlides || initialSlides.length === 0) {
-            loadSlides();
-        }
+        // Always fetch fresh slides on client mount in background (consistent with other sections)
+        loadSlides();
 
         const channel = supabase
             .channel("realtime-hero")
@@ -71,13 +90,39 @@ export default function Hero({ initialSlides = [] }: HeroProps) {
                     loadSlides();
                 }
             )
+            .on(
+                "postgres_changes",
+                { event: "*", schema: "public", table: "site_settings" },
+                (payload) => {
+                    if ((payload?.new as { id?: string })?.id === "hero_slide_order") {
+                        loadSlides();
+                    }
+                }
+            )
             .subscribe();
+
+        let bc: BroadcastChannel | null = null;
+        if (typeof window !== "undefined" && typeof BroadcastChannel !== "undefined") {
+            try {
+                bc = new BroadcastChannel("niveshak_updates");
+                bc.onmessage = (event) => {
+                    if (event.data?.type === "hero_slides_updated") {
+                        loadSlides();
+                    }
+                };
+            } catch {
+                // Ignore BroadcastChannel errors in unsupported envs
+            }
+        }
 
         return () => {
             window.removeEventListener("scroll", handleScroll);
             supabase.removeChannel(channel);
+            if (bc) {
+                bc.close();
+            }
         };
-    }, [setLogoInNav, initialSlides]);
+    }, [setLogoInNav]);
 
     // Timer for Logo Transition
     useEffect(() => {
@@ -94,14 +139,16 @@ export default function Hero({ initialSlides = [] }: HeroProps) {
     useEffect(() => {
         if (slides.length <= 1) return;
 
+        const activeIndex = (currentSlide < slides.length && currentSlide >= 0) ? currentSlide : 0;
         const interval = setInterval(() => {
             setCurrentSlide((prev) => (prev + 1) % slides.length);
-        }, (slides[currentSlide]?.timer || 5) * 1000);
+        }, (slides[activeIndex]?.timer || 5) * 1000);
 
         return () => clearInterval(interval);
     }, [slides, currentSlide]);
 
-    const slide = slides.length > 0 ? slides[currentSlide] : {
+    const activeIndex = (currentSlide < slides.length && currentSlide >= 0) ? currentSlide : 0;
+    const slide = slides.length > 0 ? (slides[activeIndex] || slides[0]) : {
         id: "loading",
         imageUrl: "/hero_background.png",
         objectFit: "cover",

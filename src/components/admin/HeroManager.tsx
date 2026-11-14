@@ -12,38 +12,72 @@ export default function HeroManager() {
     const [slides, setSlides] = useState<HeroSlide[]>([]);
     const [isEditing, setIsEditing] = useState<string | null>(null);
     const [editForm, setEditForm] = useState<HeroSlide | null>(null);
+    const [isSaving, setIsSaving] = useState(false);
+    const [statusFeedback, setStatusFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
     useEffect(() => {
         dataService.getHeroSlides().then(setSlides);
     }, []);
 
-    const handleSave = () => {
+    const showFeedback = (type: "success" | "error", message: string) => {
+        setStatusFeedback({ type, message });
+        setTimeout(() => setStatusFeedback(null), 4000);
+    };
+
+    const handleSave = async () => {
         if (!editForm) return;
         const newSlides = slides.map(s => s.id === editForm.id ? editForm : s);
         setSlides(newSlides);
-        dataService.saveHeroSlides(newSlides);
-        setIsEditing(null);
-        setEditForm(null);
-    };
-
-    const handleDelete = (id: string) => {
-        if (confirm("Are you sure you want to delete this slide?")) {
-            const newSlides = slides.filter(s => s.id !== id);
-            setSlides(newSlides);
-            dataService.saveHeroSlides(newSlides);
+        setIsSaving(true);
+        try {
+            await dataService.saveHeroSlides(newSlides);
+            setIsEditing(null);
+            setEditForm(null);
+            showFeedback("success", "Hero slides updated and published successfully!");
+        } catch (err) {
+            console.error("Failed to save hero slide:", err);
+            showFeedback("error", "Failed to save slide changes to database. Please check your connection.");
+        } finally {
+            setIsSaving(false);
         }
     };
 
-    const moveSlide = (index: number, direction: -1 | 1) => {
+    const handleDelete = async (id: string) => {
+        if (confirm("Are you sure you want to delete this slide?")) {
+            const newSlides = slides.filter(s => s.id !== id);
+            setSlides(newSlides);
+            setIsSaving(true);
+            try {
+                await dataService.saveHeroSlides(newSlides);
+                showFeedback("success", "Slide deleted successfully!");
+            } catch (err) {
+                console.error("Failed to delete hero slide:", err);
+                showFeedback("error", "Failed to delete slide from database.");
+            } finally {
+                setIsSaving(false);
+            }
+        }
+    };
+
+    const moveSlide = async (index: number, direction: -1 | 1) => {
         const newSlides = [...slides];
         if (index + direction < 0 || index + direction >= newSlides.length) return;
 
         [newSlides[index], newSlides[index + direction]] = [newSlides[index + direction], newSlides[index]];
         setSlides(newSlides);
-        dataService.saveHeroSlides(newSlides);
+        setIsSaving(true);
+        try {
+            await dataService.saveHeroSlides(newSlides);
+            showFeedback("success", "Slide order updated successfully!");
+        } catch (err) {
+            console.error("Failed to update slide order:", err);
+            showFeedback("error", "Failed to update slide order in database.");
+        } finally {
+            setIsSaving(false);
+        }
     };
 
-    const handleAdd = () => {
+    const handleAdd = async () => {
         const newSlide: HeroSlide = {
             id: Date.now().toString(),
             imageUrl: "/hero_background.png",
@@ -56,9 +90,17 @@ export default function HeroManager() {
         };
         const newSlides = [...slides, newSlide];
         setSlides(newSlides);
-        dataService.saveHeroSlides(newSlides);
         setEditForm(newSlide);
         setIsEditing(newSlide.id);
+        setIsSaving(true);
+        try {
+            await dataService.saveHeroSlides(newSlides);
+        } catch (err) {
+            console.error("Failed to add new hero slide:", err);
+            showFeedback("error", "Failed to create new slide in database.");
+        } finally {
+            setIsSaving(false);
+        }
     };
 
     return (
@@ -75,11 +117,25 @@ export default function HeroManager() {
                 </div>
                 <AdminButton
                     onClick={handleAdd}
+                    disabled={isSaving}
                     icon={<Plus className="w-5 h-5" />}
                 >
                     Add Slide
                 </AdminButton>
             </div>
+
+            {statusFeedback && (
+                <div className={`p-4 rounded-xl text-sm font-medium border flex items-center justify-between transition-all ${
+                    statusFeedback.type === "success" 
+                        ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-800" 
+                        : "bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200 border-red-300 dark:border-red-800"
+                }`}>
+                    <span>{statusFeedback.message}</span>
+                    <button onClick={() => setStatusFeedback(null)} className="ml-4 opacity-70 hover:opacity-100">
+                        <X className="w-4 h-4" />
+                    </button>
+                </div>
+            )}
 
             <div className="space-y-6">
                 <AnimatePresence>
@@ -224,10 +280,10 @@ export default function HeroManager() {
 
                                     {isEditing === slide.id ? (
                                         <>
-                                            <AdminButton onClick={handleSave} variant="success" size="sm" icon={<Check className="w-4 h-4" />}>
-                                                Save
+                                            <AdminButton onClick={handleSave} disabled={isSaving} variant="success" size="sm" icon={<Check className="w-4 h-4" />}>
+                                                {isSaving ? "Saving..." : "Save"}
                                             </AdminButton>
-                                            <AdminButton onClick={() => { setIsEditing(null); setEditForm(null); }} variant="secondary" size="sm" icon={<X className="w-4 h-4" />}>
+                                            <AdminButton onClick={() => { setIsEditing(null); setEditForm(null); }} disabled={isSaving} variant="secondary" size="sm" icon={<X className="w-4 h-4" />}>
                                                 Cancel
                                             </AdminButton>
                                         </>

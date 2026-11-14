@@ -191,18 +191,48 @@ export const dataService = {
         const { data, error } = await supabase.from('hero_slides').select('*');
         if (error || !data || data.length === 0) return DEFAULT_HERO;
 
+        // Optionally fetch slide order from site_settings if defined
+        let slideOrder: string[] = [];
+        try {
+            const { data: orderData } = await supabase
+                .from('site_settings')
+                .select('value')
+                .eq('id', 'hero_slide_order')
+                .single();
+            if (orderData?.value) {
+                slideOrder = JSON.parse(orderData.value);
+            }
+        } catch {
+            // Ignore if setting not yet initialized
+        }
+
         // Map snake_case DB to camelCase Types
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return data.map((d: any) => ({
+        const mappedSlides = data.map((d: any) => ({
             id: d.id,
             imageUrl: resolveUrl(d.image_url, d.media_key, d.storage_provider),
-            title: d.title,
-            subtitle: d.subtitle,
-            tagline: d.tagline,
-            description: d.description,
-            objectFit: d.object_fit,
-            timer: d.timer
+            title: d.title || "",
+            subtitle: d.subtitle || "",
+            tagline: d.tagline || "",
+            description: d.description || "",
+            objectFit: d.object_fit || "cover",
+            timer: d.timer || 5,
+            createdAt: d.created_at
         }));
+
+        if (slideOrder.length > 0) {
+            mappedSlides.sort((a, b) => {
+                const idxA = slideOrder.indexOf(a.id);
+                const idxB = slideOrder.indexOf(b.id);
+                if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+                if (idxA !== -1) return -1;
+                if (idxB !== -1) return 1;
+                return (a.createdAt || "").localeCompare(b.createdAt || "");
+            });
+        } else {
+            mappedSlides.sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || ""));
+        }
+
+        return mappedSlides;
     },
     saveHeroSlides: async (slides: HeroSlide[]) => {
         const { data: dbData } = await supabase.from('hero_slides').select('id');
@@ -211,7 +241,8 @@ export const dataService = {
         const idsToDelete = dbIds.filter(id => !desiredIds.includes(id));
         
         if (idsToDelete.length > 0) {
-            await supabase.from('hero_slides').delete().in('id', idsToDelete);
+            const { error: delError } = await supabase.from('hero_slides').delete().in('id', idsToDelete);
+            if (delError) console.error("Delete Hero Slides Error:", delError);
         }
 
         const rows = slides.map(s => {
@@ -233,7 +264,32 @@ export const dataService = {
 
         if (rows.length > 0) {
             const { error } = await supabase.from('hero_slides').upsert(rows, { onConflict: 'id' });
-            if (error) console.error("Save Hero Error", error);
+            if (error) {
+                console.error("Save Hero Error", error);
+                throw error;
+            }
+        }
+
+        // Persist custom slide order
+        try {
+            await supabase.from('site_settings').upsert({
+                id: 'hero_slide_order',
+                value: JSON.stringify(desiredIds),
+                updated_at: new Date().toISOString()
+            }, { onConflict: 'id' });
+        } catch (e) {
+            console.warn("Could not save hero_slide_order setting:", e);
+        }
+
+        // Notify other open tabs/windows immediately via BroadcastChannel
+        if (typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined') {
+            try {
+                const bc = new BroadcastChannel('niveshak_updates');
+                bc.postMessage({ type: 'hero_slides_updated' });
+                bc.close();
+            } catch {
+                // Ignore
+            }
         }
     },
 

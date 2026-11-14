@@ -38,12 +38,10 @@ async function handleProxy(request: NextRequest, context: { params: Promise<{ pa
         return NextResponse.json({ error: "Configuration Error: Supabase URL is missing." }, { status: 500 });
     }
 
-    // Build the target url, stripping Next.js internal route params from the query string
+    // Prepare query parameters, stripping Next.js internal route params
     const requestUrl = new URL(request.url);
     const searchParams = new URLSearchParams(requestUrl.search);
     searchParams.delete("path");
-    const queryString = searchParams.toString();
-    const targetUrl = `${supabaseUrl}/${pathStr}${queryString ? `?${queryString}` : ""}`;
 
     const headers = new Headers(request.headers);
 
@@ -78,7 +76,17 @@ async function handleProxy(request: NextRequest, context: { params: Promise<{ pa
         if (!authHeader || authHeader === "Bearer proxy-dummy-key" || authHeader === "Bearer placeholder-key") {
             headers.set("authorization", `Bearer ${serverAnonKey}`);
         }
+
+        // Also replace in URL search params (crucial for Supabase Realtime WebSocket handshake)
+        const queryApiKey = searchParams.get("apikey");
+        if (queryApiKey === "proxy-dummy-key" || queryApiKey === "placeholder-key") {
+            searchParams.set("apikey", serverAnonKey);
+        }
     }
+
+    // Build the downstream target url
+    const queryString = searchParams.toString();
+    const targetUrl = `${supabaseUrl}/${pathStr}${queryString ? `?${queryString}` : ""}`;
 
     // 5. Long Password DoS Mitigation (Edge Validation)
     // Intercept auth sign-in / signup / reset-password calls and limit password field lengths
