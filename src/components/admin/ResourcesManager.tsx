@@ -7,10 +7,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { dataService, Resource } from "@/services/dataService";
 import { uploadService } from "@/services/uploadService";
 import MediaInput from "./MediaInput";
-import { formatDateIndian } from "@/lib/dateUtils";
 import AdminButton from "./AdminButton";
 import PdfCoverThumbnail from "../PdfCoverThumbnail";
 import MagazineReader from "../MagazineReader";
+import ModernFolderIcon from "../ModernFolderIcon";
 import { isPdfUrl, generateAndUploadPdfCover } from "@/lib/pdfUtils";
 
 interface BulkFileItem {
@@ -323,13 +323,13 @@ export default function ResourcesManager() {
                                         className="p-5 flex gap-4 items-start cursor-pointer flex-1"
                                         onClick={() => resource.type === 'folder' ? handleEnterFolder(resource) : null}
                                     >
-                                        <div className={`w-14 h-18 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden ${resource.type === 'folder' ? 'bg-blue-100 text-blue-600 dark:bg-blue-900 dark:text-blue-400' : 'bg-muted text-muted-foreground'}`}>
+                                        <div className={`w-14 h-18 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden ${resource.type === 'folder' ? 'bg-blue-100/60 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400' : 'bg-muted text-muted-foreground'}`}>
                                             {resource.coverImage ? (
                                                 <img src={resource.coverImage} className="w-full h-full object-cover rounded-lg" alt={resource.title} />
                                             ) : isPdf ? (
                                                 <PdfCoverThumbnail url={resource.url} alt={resource.title} />
                                             ) : (
-                                                resource.type === 'folder' ? <div className="w-8 h-8">📁</div> : <LinkIcon className="w-6 h-6" />
+                                                resource.type === 'folder' ? <ModernFolderIcon className="w-10 h-8" /> : <LinkIcon className="w-6 h-6" />
                                             )}
                                         </div>
 
