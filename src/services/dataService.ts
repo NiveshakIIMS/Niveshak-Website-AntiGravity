@@ -574,24 +574,74 @@ export const dataService = {
 
     // --- NIF ---
     getNAVData: async (): Promise<NAVData[]> => {
-        const { data, error } = await supabase.from('nav_data').select('*').order('date', { ascending: true });
-        if (error || !data) return [];
+        const pageSize = 1000;
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return data.map((d: any) => ({
-            id: d.id,
-            date: d.date,
-            value: d.value,
-            nifty50: d.nifty50
-        }));
+        const allRows: any[] = [];
+        let from = 0;
+
+        while (true) {
+            const { data, error } = await supabase
+                .from('nav_data')
+                .select('*')
+                .order('date', { ascending: true })
+                .order('id', { ascending: true })
+                .range(from, from + pageSize - 1);
+
+            if (error || !data) {
+                if (from === 0) return [];
+                break;
+            }
+
+            allRows.push(...data);
+            if (data.length < pageSize) break;
+            from += pageSize;
+        }
+
+        // Deduplicate by date (keeping the latest row if duplicates exist)
+        const byDate = new Map<string, NAVData>();
+        for (const d of allRows) {
+            byDate.set(d.date, {
+                id: d.id,
+                date: d.date,
+                value: d.value,
+                nifty50: d.nifty50
+            });
+        }
+
+        return Array.from(byDate.values()).sort(
+            (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+        );
     },
     saveNAVData: async (data: NAVData[]) => {
-        const { data: dbData } = await supabase.from('nav_data').select('id');
-        const dbIds = dbData ? dbData.map(d => d.id) : [];
-        const desiredIds = data.map(d => d.id).filter(Boolean);
-        const idsToDelete = dbIds.filter(id => !desiredIds.includes(id));
+        const pageSize = 1000;
+        const dbIds: string[] = [];
+        let from = 0;
 
-        if (idsToDelete.length > 0) {
-            const { error: deleteError } = await supabase.from('nav_data').delete().in('id', idsToDelete);
+        while (true) {
+            const { data: dbData, error: fetchError } = await supabase
+                .from('nav_data')
+                .select('id')
+                .order('id', { ascending: true })
+                .range(from, from + pageSize - 1);
+
+            if (fetchError) {
+                console.error("Fetch NAV IDs Error", fetchError);
+                throw fetchError;
+            }
+            if (!dbData || dbData.length === 0) break;
+
+            dbIds.push(...dbData.map(d => d.id));
+            if (dbData.length < pageSize) break;
+            from += pageSize;
+        }
+
+        const desiredIds = new Set(data.map(d => d.id).filter(Boolean));
+        const idsToDelete = dbIds.filter(id => !desiredIds.has(id));
+
+        const deleteChunkSize = 200;
+        for (let i = 0; i < idsToDelete.length; i += deleteChunkSize) {
+            const chunk = idsToDelete.slice(i, i + deleteChunkSize);
+            const { error: deleteError } = await supabase.from('nav_data').delete().in('id', chunk);
             if (deleteError) {
                 console.error("Delete NAV Error", deleteError);
                 throw deleteError;
@@ -605,10 +655,15 @@ export const dataService = {
                 value: d.value,
                 nifty50: d.nifty50 !== undefined && d.nifty50 !== null ? d.nifty50 : null
             }));
-            const { error: insertError } = await supabase.from('nav_data').upsert(rows, { onConflict: 'id' });
-            if (insertError) {
-                console.error("Save NAV Insert/Upsert Error", insertError);
-                throw insertError;
+
+            const upsertChunkSize = 500;
+            for (let i = 0; i < rows.length; i += upsertChunkSize) {
+                const chunk = rows.slice(i, i + upsertChunkSize);
+                const { error: insertError } = await supabase.from('nav_data').upsert(chunk, { onConflict: 'id' });
+                if (insertError) {
+                    console.error("Save NAV Insert/Upsert Error", insertError);
+                    throw insertError;
+                }
             }
         }
     },
