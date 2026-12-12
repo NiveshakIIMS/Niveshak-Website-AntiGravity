@@ -19,7 +19,7 @@ export const supabase = createClient(supabaseUrl, supabaseKey, {
         fetch: (url, options) => {
             return fetch(url, {
                 ...options,
-                cache: 'no-store'
+                cache: !isClient ? 'force-cache' : 'no-store'
             });
         }
     }
